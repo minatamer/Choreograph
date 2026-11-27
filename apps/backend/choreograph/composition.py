@@ -97,6 +97,16 @@ def compose_ai(settings, engine, *, assistant_provider=None, response_client=Non
     response_tokenizer = load_tokenizer(config.response_tokenizer, config.tokenizer_directory)
     embedding_tokenizer = (response_tokenizer if config.response_tokenizer == config.spec.tokenizer else
                            load_tokenizer(config.spec.tokenizer, config.tokenizer_directory))
+    if config.provider == 'codex':
+        from .codex_provider import CodexTransport, codex_readiness
+        from .local_embedding import LocalEmbedding
+        if (settings.database_enabled or settings.object_backend!='local' or any(value is not None for value in
+                (response_client,response_transport,embedding_client,embedding_transport))):
+            raise ValueError('CODEX_LOCAL_ONLY')
+        assistant = CodexTransport(model=config.grant.response_model,executable=codex_readiness(),
+                                   reasoning_effort=config.reasoning_effort)
+        return AIRuntime(assistant,LocalEmbedding(),config.spec,embedding_tokenizer,
+                         engine,config.grant,current_time,owned)
     try:
         if response_client is None:
             response_client = _client(config.api_key, transport=response_transport,

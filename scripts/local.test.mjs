@@ -27,6 +27,14 @@ test('frontend loads only its app-local bridge settings and drops inherited back
   assert.throws(()=>localEnvironment({},'','frontend'),/bridge secret/);
 });
 
+test('Codex selection is local to the backend and comes only from its explicit file',()=>{
+  assert.equal(localEnvironment({AI_PROVIDER:'codex'},'FAKE_MODE=true').AI_PROVIDER,undefined);
+  assert.equal(localEnvironment({AI_PROVIDER:'openai'},'FAKE_MODE=false\nAI_PROVIDER=codex').AI_PROVIDER,'codex');
+  const frontend='CHOREOGRAPH_BRIDGE_SECRET='+'x'.repeat(40)+'\n';
+  assert.equal(localEnvironment({AI_PROVIDER:'codex'},frontend,'frontend').AI_PROVIDER,undefined);
+  assert.throws(()=>localEnvironment({},frontend+'AI_PROVIDER=codex','frontend'),/only server bridge settings/);
+});
+
 test('an unrelated listener is refused and remains reachable', async () => {
   const server = createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

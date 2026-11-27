@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .ai_config import LiveAIConfig, parse_live_ai, runtime_values
+from .ai_config import LiveAIConfig, parse_live_ai, parse_local_codex, runtime_values
 from .crm_config import LiveCRMConfig, parse_live_crm
 from .verification import TurnstileConfig
 from .verification import configuration as turnstile_configuration
@@ -44,7 +44,8 @@ class Settings:
               local_manual_grant_id: str | None = None,
               local_manual_crm_grant_id: str | None = None,
               hosted_ai_grant_id: str | None = None,
-              hosted_crm_grant_id: str | None = None) -> "Settings":
+              hosted_crm_grant_id: str | None = None,
+              local_codex_allowed: bool = False) -> "Settings":
         values=runtime_values(values)
         database_value=values.get('DATABASE_ENABLED','false')
         if database_value not in {'true','false'}:
@@ -97,11 +98,22 @@ class Settings:
             require_local_manual_target(db,origin,'LOCAL_MANUAL_AI_ONLY')
         if database_enabled and local_manual_crm_grant_id is not None and crm_provider=='hubspot':
             require_local_manual_target(db,origin,'LOCAL_MANUAL_CRM_ONLY')
-        live_ai = parse_live_ai(values,manual_grant_id=local_manual_grant_id,
-                               dashboard_grant_id=hosted_ai_grant_id) if profile == 'live' else None
+        turnstile = turnstile_configuration(values,origin)
+        codex = values.get('AI_PROVIDER') == 'codex'
+        if codex and (not local_codex_allowed or testing or hosted_ai_grant_id is not None or
+                hosted_crm_grant_id is not None or origin not in {'http://localhost:45860','http://127.0.0.1:45860'}):
+            raise ValueError('CODEX_LOCAL_ONLY')
+        live_ai = None
+        if profile == 'live':
+            if codex:
+                if database_enabled:raise ValueError('CODEX_LOCAL_OBJECTS_REQUIRED')
+                if turnstile is None:raise ValueError('TURNSTILE_CONFIGURATION_REQUIRED')
+                live_ai = parse_local_codex(values)
+            else:
+                live_ai = parse_live_ai(values,manual_grant_id=local_manual_grant_id,dashboard_grant_id=hosted_ai_grant_id)
         live_crm=parse_live_crm(values,origin,manual_grant_id=local_manual_crm_grant_id,
                                hosted_grant_id=hosted_crm_grant_id) if crm_provider=='hubspot' else None
-        return cls(db, origin, secret, key, profile, testing, live_ai, crm_provider, live_crm,turnstile_configuration(values,origin),database_enabled)
+        return cls(db, origin, secret, key, profile, testing, live_ai, crm_provider, live_crm,turnstile,database_enabled)
 
 
 def load_local() -> Settings:
@@ -110,7 +122,7 @@ def load_local() -> Settings:
     values = {key: value for key, value in dotenv_values(backend / ".env.local",interpolate=False).items() if value is not None}
     from .runtime_config import LOCAL_MANUAL_AI_GRANT_ID, LOCAL_MANUAL_CRM_GRANT_ID, configuration_values
     settings=Settings.parse(configuration_values(values),local_manual_grant_id=LOCAL_MANUAL_AI_GRANT_ID or None,
-                            local_manual_crm_grant_id=LOCAL_MANUAL_CRM_GRANT_ID or None)
+                            local_manual_crm_grant_id=LOCAL_MANUAL_CRM_GRANT_ID or None,local_codex_allowed=True)
     from sqlalchemy.engine import make_url
     url=make_url(settings.database_url) if settings.database_enabled else None
     if ((url is not None and (url.host not in {'localhost','127.0.0.1'} or url.port!=45862 or url.database!='choreograph' or url.query)) or

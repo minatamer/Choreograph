@@ -1,6 +1,6 @@
 """Reviewed, nonsecret application policy. No file/environment/network access.
 
-Env files hold credentials, connection addresses and the three mode switches.
+Env files hold credentials, connection addresses and explicit mode switches.
 These values are code configuration, not additional runtime switches.
 """
 from types import MappingProxyType
@@ -22,6 +22,8 @@ CHAT_VERIFICATION_SECONDS = 30 * 60
 # This does not authorize agent-run paid requests or operator sample ingestion.
 LOCAL_MANUAL_AI_GRANT_ID = 'owner-manual-local-20261025'
 LOCAL_MANUAL_CRM_GRANT_ID = 'owner-manual-hubspot-local-20261025'
+LOCAL_CODEX_GRANT_ID = 'owner-local-codex-sbs046-v1'
+LOCAL_CODEX_MODEL = 'gpt-6.1-terra'
 
 # Owner26 October2026: normal hosted AI spending is controlled on the provider
 # dashboard. These stable accounting identities have no app aggregate budget or
@@ -84,7 +86,7 @@ APPLICATION = MappingProxyType({
 
 ENV_FIELDS = frozenset({
     'DATABASE_ENABLED',
-    'FAKE_MODE', 'PAID_DEMO_ENABLED', 'OPENAI_API_KEY',
+    'FAKE_MODE', 'PAID_DEMO_ENABLED', 'AI_PROVIDER', 'OPENAI_API_KEY',
     'TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY',
     'CHOREOGRAPH_DB_PASSWORD', 'CHOREOGRAPH_DATABASE_URL', 'CHOREOGRAPH_ORIGIN',
     'CHOREOGRAPH_BRIDGE_SECRET', 'CHOREOGRAPH_TOKEN_KEY',

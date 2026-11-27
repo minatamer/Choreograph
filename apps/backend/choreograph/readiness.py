@@ -105,13 +105,16 @@ def database_status(engine,spec):
 
 
 def report(values,*,engine=None,local_manual_grant_id=None,local_manual_crm_grant_id=None,
-           hosted_ai_grant_id=None,hosted_crm_grant_id=None):
+           hosted_ai_grant_id=None,hosted_crm_grant_id=None,local_codex_allowed=False):
     try:values=runtime_values(configuration_values(values))
     except ValueError as error:return {'mode':'read-only-readiness','provider_calls':0,'missing':[],
         'configuration':{'ready':False,'code':str(error)},'corpus':corpus_status(),
         'database':{'ready':False,'code':'DATABASE_NOT_CHECKED'}}
     required=[name for name in BASE_FIELDS if name!='CHOREOGRAPH_DATABASE_URL' or values.get('DATABASE_ENABLED','false')=='true']
-    if values.get('FAKE_MODE','true')=='false':
+    codex=values.get('AI_PROVIDER')=='codex'
+    if values.get('FAKE_MODE','true')=='false' and codex:
+        required.extend(('TURNSTILE_SITE_KEY','TURNSTILE_SECRET_KEY'))
+    if values.get('FAKE_MODE','true')=='false' and not codex:
         finite_fields={'CHOREOGRAPH_AI_GRANT_ID','CHOREOGRAPH_AI_EXPIRES_AT',
             *('CHOREOGRAPH_AI_'+name.upper() for name in POSITIVE_GRANT_FIELDS if not name.endswith('_rate'))}
         required.extend(name for name in AI_FIELDS if
@@ -124,7 +127,8 @@ def report(values,*,engine=None,local_manual_grant_id=None,local_manual_crm_gran
             'corpus':corpus_status(),'database':{'ready':False,'code':'DATABASE_NOT_CHECKED'}}
     try:settings=Settings.parse(values,local_manual_grant_id=local_manual_grant_id,
                                 local_manual_crm_grant_id=local_manual_crm_grant_id,
-                                hosted_ai_grant_id=hosted_ai_grant_id,hosted_crm_grant_id=hosted_crm_grant_id)
+                                hosted_ai_grant_id=hosted_ai_grant_id,hosted_crm_grant_id=hosted_crm_grant_id,
+                                local_codex_allowed=local_codex_allowed)
     except ValueError as error:
         result['configuration']['code']=str(error) if re.fullmatch(r'[A-Z][A-Z_]{2,79}',str(error)) else 'CONFIGURATION_INVALID'
         return result
@@ -134,6 +138,7 @@ def report(values,*,engine=None,local_manual_grant_id=None,local_manual_crm_gran
             'local_owner_manual' if local_manual_crm_grant_id is not None else 'finite')
     if settings.live_ai:
         result['configuration']['ai_policy']=getattr(settings.live_ai.grant,'policy','finite')
+        if settings.live_ai.provider=='codex':result['configuration']['ai_provider']='codex'
     if settings.live_ai:
         from .tokenizers import RESPONSE_COUNTER, verified_bytes
         try:
@@ -166,9 +171,9 @@ def main():
         if args.database:
             from .db import build_engine
             engine=build_engine(Settings.parse(configuration_values(values),local_manual_grant_id=manual_id,
-                                               local_manual_crm_grant_id=crm_manual_id))
+                                               local_manual_crm_grant_id=crm_manual_id,local_codex_allowed=local))
         result=report(values,engine=engine,local_manual_grant_id=manual_id,
-                      local_manual_crm_grant_id=crm_manual_id);print(json.dumps(result))
+                      local_manual_crm_grant_id=crm_manual_id,local_codex_allowed=local);print(json.dumps(result))
         if args.require_ready and not (result['configuration']['ready'] and result['corpus']['ready'] and
                 (not args.database or result['database']['ready'])):raise SystemExit(2)
     except ValueError:

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from .ai_admission import DashboardGrantSpec, EmbeddingSpec, GrantSpec, ManualGrantSpec
+from .ai_admission import CodexGrantSpec, DashboardGrantSpec, EmbeddingSpec, GrantSpec, ManualGrantSpec
 from .tokenizers import ASSET_DIRECTORY, RESPONSE_COUNTER
 
 POSITIVE_GRANT_FIELDS = (
@@ -18,22 +18,37 @@ LIVE_CHUNKER = 'llama-token-section-v4'
 
 
 def runtime_values(values:Mapping[str,str]):
-    """Validate the only two public mode controls; no legacy aliases."""
+    """Validate AI mode controls; no legacy aliases."""
     result=dict(values)
     for name in ('FAKE_MODE','PAID_DEMO_ENABLED'):
         if name in result and result[name] not in {'true','false'}:
             raise ValueError('AI_MODE_SWITCH_INVALID')
+    if result.get('AI_PROVIDER','openai') not in {'openai','codex'}:
+        raise ValueError('AI_PROVIDER_INVALID')
     return result
 
 
 @dataclass(frozen=True)
 class LiveAIConfig:
-    api_key: str = field(repr=False)
+    api_key: str | None = field(repr=False)
     response_tokenizer: str
     tokenizer_directory: str
     spec: EmbeddingSpec
     grant: GrantSpec | ManualGrantSpec
     reasoning_effort:str|None=None
+    provider:str='openai'
+
+
+def parse_local_codex(values: Mapping[str, str]) -> LiveAIConfig:
+    from .local_embedding import CODEX_EMBEDDING_SPEC
+    from .runtime_config import LOCAL_CODEX_GRANT_ID, LOCAL_CODEX_MODEL
+
+    if values.get('PAID_DEMO_ENABLED') != 'true':
+        raise ValueError('LIVE_AI_NOT_ENABLED')
+    return LiveAIConfig(api_key=None,response_tokenizer=RESPONSE_COUNTER,
+        tokenizer_directory=str(ASSET_DIRECTORY),spec=CODEX_EMBEDDING_SPEC,
+        grant=CodexGrantSpec(LOCAL_CODEX_GRANT_ID,LOCAL_CODEX_MODEL,CODEX_EMBEDDING_SPEC.model),
+        reasoning_effort='low',provider='codex')
 
 
 def _identifier(values, name, *, maximum=100):
