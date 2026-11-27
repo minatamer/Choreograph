@@ -38,7 +38,7 @@ The deployed configuration uses `DATABASE_ENABLED=false`, `FAKE_MODE=false` and 
 
 ## Run locally
 
-Use Node **24.22.1 or newer within 24.x**, Python **3.11** and npm. From the repository root on Windows:
+Use Node **24.22.3 or newer within 24.x**, Python **3.11** and npm. From the repository root on Windows:
 
 ```powershell
 python -m venv .venv
@@ -50,15 +50,19 @@ npm run dev
 
 On macOS/Linux, use `.venv/bin/python` in place of `.venv/Scripts/python.exe`.
 
-Open [the local app](http://127.0.0.1:45860). Use `npm run status` to inspect the owned services and `npm run stop` to stop them while preserving local state.
+Open the frontend origin saved in both app-local files. For the configured local Turnstile setup, use [http://localhost:45860](http://localhost:45860). Use `npm run status` to inspect the owned services and `npm run stop` to stop them while preserving local state.
 
 Setup creates ignored `apps/backend/.env.local` and `apps/frontend/.env.local` files. New setups default to fake AI and encrypted local files, so no provider account or database is needed. Existing configuration is preserved. Keep env assignments unquoted and credentials server-side; see [release operations and provider setup](infra/README.md) for real AI, Turnstile and HubSpot configuration.
+
+To test real mode with your signed-in ChatGPT Codex CLI, set `AI_PROVIDER=codex`, `FAKE_MODE=false`, `PAID_DEMO_ENABLED=true`, and `DATABASE_ENABLED=false` in `apps/backend/.env.local` and restart normally. The launcher prepares the local guide index, and model responses use Codex subscription usage. Start a fresh demo after switching the provider so its documents use the selected index. Set `AI_PROVIDER=openai` to select the existing API-key mode. [Local Codex setup and scope](infra/README.md#local-codex-real-mode).
+
+In **Business → Documents**, use **Upload document** to add up to four PDFs, TXT files or Markdown files. Chat can cite those files alongside the six preloaded Juniper guides. [Guest upload scope and evidence](docs/tickets/SBS-047-add-guest-documents.md).
 
 ## Verification and current scope
 
 The hosted demo was deployed on **26 October 2026** and moved to **trychoreograph.com on 4 November 2026**. Original hosted acceptance covered human verification, a sourced answer and original PDF preview, a USD80 two-bedroom quote, explicit booking, refresh persistence, reset and authenticated Scheduler delivery. [Deployment evidence](docs/tickets/SBS-041-hosted-provider-policy.md) records the tested scope and limitations.
 
-A baseline local review on **4 November 2026** passed 394 portable backend tests with SQL connections forbidden (162 SQL cases excluded). The [domain cutover](docs/tickets/SBS-042-custom-domain.md) adds 45 focused backend checks, 167 Node checks, frontend types, Ruff and fresh isolated Linux/packaged HTTP acceptance. The current application fingerprint matches the verified [Linux release](infra/release-object-evidence.json); [domain evidence](infra/domain-cutover.json) records the actual hosted rollout and its acceptance scope.
+A baseline local review on **4 November 2026** passed 394 portable backend tests with SQL connections forbidden (162 SQL cases excluded). The [domain cutover](docs/tickets/SBS-042-custom-domain.md) adds 45 focused backend checks, 167 Node checks, frontend types, Ruff and isolated Linux acceptance. The **27 November 2026** [security update](docs/tickets/SBS-044-patch-pdf-parser-and-frontend-runtime.md) passed 395 portable backend and 167 Node tests, plus packaged HTTP, document and booking checks. The [5 MiB guest PDF update](docs/tickets/SBS-045-guest-pdf-private-originals.md) passed 404 portable backend tests, 24 HTTP checks and real PDF uploads in the in-app browser. The current application fingerprint matches the verified [local Linux release](infra/release-object-evidence.json). The [domain receipt](infra/domain-cutover.json) records the hosted rollout and its acceptance scope.
 
 The [quality review](docs/tickets/SBS-037-final-quality.md) and [security audit](docs/tickets/SBS-038-final-security.md) are committed. Both identified runtime security findings were resolved, including the [Python runtime fix](docs/tickets/SBS-040-python-security-runtime.md). Detailed findings and dated advisory coverage remain in the [security report](docs/security/SECURITY_REVIEW.md).
 

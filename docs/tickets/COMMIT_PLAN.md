@@ -1222,3 +1222,109 @@ Baseline `5bad3cb7666724cf6395ab07df96aa1e1823510a`; empty index; one cohesive c
 | `scripts/object-linux-smoke.py` | Correct independently reproduced UUID-order fixture assumption with two bounded separate-process wakeups and exactly one export; worker remains one job/tick. |
 
 Validation:394 SQL-forbidden portable backend checks/162 SQL exclusions;150 network-disabled packaged checks/32 SQL exclusions; configured Ruff; Python3.11.18 native/pip/TLS/nonroot/compiler cleanup; source-fresh six-HTTP/13-object Linux acceptance; actual public/private/security-negative/browser/Scheduler checks. New relative links, HTML scripts/IDs, example parsing and known private-value scan pass. Prior165 Node checks remain the unchanged frontend-source baseline. Freeze raw hashes/Git blobs after this plan, stage exact literal paths, scan actual staged/committed bytes for private variants/key patterns, check whitespace/parent/path coverage, then require clean worktree/index. Actual commit identity belongs in ignored `.runtime/sbs041-checkpoint-result.json`; no tracked self-hash edit.
+
+## SBS-044–047 local checkpoint · 27 November 2026
+
+The owner requested a file-level plan, staging, and commits on the current `main` branch. The checkpoint starts at `84036d7` and captures the pending runtime, document, and local Codex changes. Exact paths follow in dependency order. The SBS-043 ticket, research receipt, and both queue entries stay in the worktree, along with ignored local settings and runtime state.
+
+The final source fingerprint covers 207 inputs and matches the isolated Linux receipt. Six packaged HTTP checks, 15 object scenarios, focused upload and provider regressions, and real local Codex citations from the original guide and uploaded Iowa PDF are recorded in the owning tickets.
+
+### 1. SBS-044 — Patch PDF parser and frontend runtimes
+
+Records the PDF parser and frontend runtime pins with their CI and package locks.
+
+- `.github/workflows/ci.yml`
+- `apps/backend/requirements.in`
+- `apps/backend/requirements.lock.txt`
+- `apps/frontend/package.json`
+- `infra/Dockerfile.frontend`
+- `package-lock.json`
+- `package.json`
+
+### 2. SBS-047 — Add private uploads alongside the Juniper guides
+
+Keeps SBS-045 private-original storage and SBS-047 additive documents, migrations, shared admission, UI, contracts, and regressions together. The admission types used by local Codex are included here because the same file owns the upload operation fence.
+
+- `apps/backend/choreograph/acceptance.py`
+- `apps/backend/choreograph/ai_admission.py`
+- `apps/backend/choreograph/api.py`
+- `apps/backend/choreograph/assistant.py`
+- `apps/backend/choreograph/assistant_context.py`
+- `apps/backend/choreograph/contracts.py`
+- `apps/backend/choreograph/guest_pdf_files.py`
+- `apps/backend/choreograph/interactions.py`
+- `apps/backend/choreograph/jobs.py`
+- `apps/backend/choreograph/knowledge.py`
+- `apps/backend/choreograph/knowledge_api.py`
+- `apps/backend/choreograph/models.py`
+- `apps/backend/choreograph/object_store.py`
+- `apps/backend/choreograph/parse_document.py`
+- `apps/backend/choreograph/persistence.py`
+- `apps/backend/choreograph/providers.py`
+- `apps/backend/migrations/versions/0012_guest_pdf_size.py`
+- `apps/backend/migrations/versions/0013_guest_document_uploads.py`
+- `apps/backend/tests/test_document_upload_storage.py`
+- `apps/backend/tests/test_document_uploads.py`
+- `apps/backend/tests/test_guest_pdf_files.py`
+- `apps/backend/tests/test_interactions.py`
+- `apps/backend/tests/test_knowledge.py`
+- `apps/backend/tests/test_object_gcs.py`
+- `apps/backend/tests/test_object_storage.py`
+- `apps/backend/tests/test_verification.py`
+- `apps/backend/tests/test_verification_session.py`
+- `apps/frontend/app/api/demo/[...path]/route.ts`
+- `apps/frontend/app/demo/guides.css`
+- `apps/frontend/app/demo/workspace.css`
+- `apps/frontend/app/globals.css`
+- `apps/frontend/app/materials.css`
+- `apps/frontend/components/chat-workspace.tsx`
+- `apps/frontend/components/documents.tsx`
+- `apps/frontend/components/source-reader.tsx`
+- `apps/frontend/components/source-thumbnail.tsx`
+- `apps/frontend/components/use-guest.ts`
+- `apps/frontend/components/workspace-client.tsx`
+- `apps/frontend/components/workspace-tour.tsx`
+- `apps/frontend/lib/api.ts`
+- `apps/frontend/lib/bridge.ts`
+- `apps/frontend/lib/document-files.ts`
+- `apps/frontend/lib/generated/api.d.ts`
+- `apps/frontend/lib/generated/openapi.json`
+- `scripts/bridge-source.test.mjs`
+- `scripts/object-linux-smoke.py`
+- `scripts/release-http-smoke.mjs`
+- `scripts/verification-session.test.mjs`
+
+### 3. SBS-046 — Run local real-mode answers through Codex
+
+Adds the local provider switch, signed-in Codex transport, offline embedding adapter, launcher preparation, and focused provider tests.
+
+- `apps/backend/.env.example`
+- `apps/backend/choreograph/ai_config.py`
+- `apps/backend/choreograph/codex_provider.py`
+- `apps/backend/choreograph/composition.py`
+- `apps/backend/choreograph/local_embedding.py`
+- `apps/backend/choreograph/readiness.py`
+- `apps/backend/choreograph/runtime_config.py`
+- `apps/backend/choreograph/server.py`
+- `apps/backend/choreograph/settings.py`
+- `apps/backend/tests/test_codex_provider.py`
+- `apps/backend/tests/test_local_codex_runtime.py`
+- `apps/backend/tests/test_local_embeddings.py`
+- `scripts/local.mjs`
+- `scripts/local.test.mjs`
+
+### 4. SBS-047 — Record local validation and release evidence
+
+Records the four owning tickets, the manual browser result, and the release receipt after all image inputs are committed. Stage only SBS-044 through SBS-047 rows from the ticket queue.
+
+- `AGENTS.md`
+- `README.md`
+- `docs/CHOREOGRAPH.md`
+- `docs/tickets/COMMIT_PLAN.md`
+- `docs/tickets/README.md`
+- `docs/tickets/SBS-044-patch-pdf-parser-and-frontend-runtime.md`
+- `docs/tickets/SBS-045-guest-pdf-private-originals.md`
+- `docs/tickets/SBS-046-local-codex-provider.md`
+- `docs/tickets/SBS-047-add-guest-documents.md`
+- `infra/README.md`
+- `infra/release-object-evidence.json`
