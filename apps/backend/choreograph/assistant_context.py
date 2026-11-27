@@ -6,6 +6,8 @@ from .persistence import repo_desc, repo_rows
 
 
 def turn_context(db,workspace):
+    from .knowledge import documents
+
     history=[];size=0
     for message in reversed(workspace.messages[-8:]):
         if message.get('role') not in {'user','assistant'}:continue
@@ -17,6 +19,7 @@ def turn_context(db,workspace):
         history.append(row);size+=amount
     records=list(repo_rows(db, Enquiry, filters={'workspace_id': workspace.id}, order=lambda candidate: (repo_desc(candidate.created_at), repo_desc(candidate.quote['revision']), repo_desc(candidate.id),), limit=3))
     return {'recent_turns':list(reversed(history)),
+            'document_titles':[item['title'] for item in documents(db,workspace)][:10],
             'pending_date':workspace.scenario.get('requested_date'),
             'pending_time':workspace.scenario.get('requested_time'),
             'bookings':[{'status':row.status,'preferred_at':row.preferred_at.isoformat()} for row in records],

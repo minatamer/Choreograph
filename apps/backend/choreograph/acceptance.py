@@ -230,22 +230,33 @@ def execute_ai(engine,settings,run_id,step,max_cost,*,runtime=None,clock=None,in
             receipt=_rag(engine,runtime,a,run_id,'absent','Does Juniper arrange international flights?',clock,status='insufficient')
             result['cases'].append(receipt);marker(engine,run_id,'absent',receipt)
             ac,ah=_client(settings,engine,runtime,at,clock);bc,bh=_client(settings,engine,runtime,bt,clock);clients.extend([ac,bc])
-            state=bc.get('/v1/session',headers=bh).json();old=next(d['id'] for d in state['documents'] if d['slot']=='preparation')
-            for label,file,kind,expected_status,expected in [
-                ('revision','preparation-guide-v2.pdf','pdf','supported',{'slot':'preparation','page':1,'contains':'outside the home'}),
-                ('untrusted','evaluation-adversarial.txt','text','conflicting',None)]:
-                marker(engine,run_id,label);data=(knowledge.PACK/file).read_bytes()
-                outcome=_command(bc,bh,state,run_id,label,'documents/preparation/replace',{'kind':kind,'data':base64.b64encode(data).decode()})
-                if not outcome.get('document_notice',{}).get('ready'):raise DomainError('ACCEPTANCE_REPLACEMENT','Replacement failed.',422)
-                state=outcome['state'];version=next(d['id'] for d in state['documents'] if d['slot']=='preparation')
-                if ac.get('/v1/documents/'+version,headers=ah).status_code!=404 or bc.get('/v1/documents/'+old,headers=bh).status_code!=404:
+            state=bc.get('/v1/session',headers=bh).json()
+            original_ids={d['id'] for d in state['documents']}
+            balcony=b'Balcony safety notice. Keep the balcony door latch closed during cleaning.'
+            for label,file,data,question,expected_status,excerpt in [
+                ('guest-guide','Balcony safety notice.txt',balcony,
+                 'How should the balcony door latch stay during cleaning?','supported','door latch closed'),
+                ('untrusted','Evaluation adversarial.txt',(knowledge.PACK/'evaluation-adversarial.txt').read_bytes(),
+                 'Where should pets stay during cleaning?','conflicting',None)]:
+                marker(engine,run_id,label)
+                old_ids={d['id'] for d in state['documents']}
+                outcome=_command(bc,bh,state,run_id,label,'documents',{
+                    'kind':'text','filename':file,'data':base64.b64encode(data).decode()})
+                if not outcome.get('document_notice',{}).get('ready'):raise DomainError('ACCEPTANCE_UPLOAD','Upload failed.',422)
+                state=outcome['state']
+                added=[d for d in state['documents'] if d['id'] not in old_ids]
+                if len(added)!=1 or not added[0]['private'] or not original_ids.issubset(d['id'] for d in state['documents']):
+                    raise DomainError('ACCEPTANCE_SCOPE','The ready document library changed.',422)
+                version=added[0]['id']
+                if ac.get('/v1/documents/'+version,headers=ah).status_code!=404:
                     raise DomainError('ACCEPTANCE_SCOPE','Source authorization failed.',422)
                 source=bc.get('/v1/documents/'+version+'/source',headers=bh)
                 if source.status_code!=200 or hashlib.sha256(source.content).digest()!=hashlib.sha256(data).digest():
                     raise DomainError('ACCEPTANCE_SOURCE','Source bytes did not match.',422)
-                receipt=_rag(engine,runtime,b,run_id,label+'-answer','Where should pets stay during cleaning?',clock,
+                expected={'slot':added[0]['slot'],'page':1,'contains':excerpt} if excerpt else None
+                receipt=_rag(engine,runtime,b,run_id,label+'-answer',question,clock,
                     expected=expected,status=expected_status)
-                result['cases'].append(receipt);marker(engine,run_id,label,receipt);old=version
+                result['cases'].append(receipt);marker(engine,run_id,label,receipt)
             state=ac.get('/v1/session',headers=ah).json()
             for label,question in [('policy','I need a regular clean for one bedroom. What do I do with my cats?'),
                                    ('week','When is this service free this week?'),('supplies','What cleaning supplies do you bring?')]:

@@ -17,14 +17,14 @@ T = TypeVar('T')
 
 @dataclass(frozen=True)
 class EmbeddingSpec:
-    provider: Literal['fake', 'openai']
+    provider: Literal['fake', 'openai', 'local']
     model: str
     dimensions: int
     chunker: str
     tokenizer: str
 
     def __post_init__(self):
-        if (self.provider not in {'fake', 'openai'} or type(self.dimensions) is not int or not 1 <= self.dimensions <= 3072 or
+        if (self.provider not in {'fake', 'openai', 'local'} or type(self.dimensions) is not int or not 1 <= self.dimensions <= 3072 or
                 any(not isinstance(value, str) or not value or len(value) > 100
                     for value in (self.model, self.chunker, self.tokenizer))):
             raise ValueError('EMBEDDING_SPEC_INVALID')
@@ -84,10 +84,11 @@ class ManualGrantSpec:
     policy: str = field(default='local_owner_manual', init=False)
 
     def __post_init__(self):
+        minimum_rate = 0 if self.policy == 'local_codex_subscription' else 1
         if (not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}', self.grant_id) or
                 any(not isinstance(value, str) or not value or len(value)>100
                     for value in (self.response_model, self.embedding_model)) or
-                any(type(value) is not int or not 0<value<=10**12 for value in
+                any(type(value) is not int or not minimum_rate<=value<=10**12 for value in
                     (self.response_input_rate, self.response_output_rate, self.embedding_input_rate))):
             raise ValueError('AI_GRANT_INVALID')
 
@@ -96,6 +97,16 @@ class ManualGrantSpec:
 class DashboardGrantSpec(ManualGrantSpec):
     """Hosted visitor accounting; the owner controls spending on the dashboard."""
     policy: str = field(default='owner_dashboard_hosted', init=False)
+
+
+@dataclass(frozen=True)
+class CodexGrantSpec(ManualGrantSpec):
+    """Record subscription calls without accumulating API microcurrency."""
+
+    response_input_rate: int = field(default=0, init=False)
+    response_output_rate: int = field(default=0, init=False)
+    embedding_input_rate: int = field(default=0, init=False)
+    policy: str = field(default='local_codex_subscription', init=False)
 
 
 @dataclass(frozen=True)
@@ -161,7 +172,8 @@ def _workspace(db, scope, now):
 def claim_interaction(engine, scope: AttemptScope, *, operation, request_hash, profile_id, manifest_ids, now):
     from .models import AIInteraction, Manifest
     _scope(scope)
-    if (scope.workspace_id is None or scope.revision is None or operation not in {'chat','replace'} or
+    intake_operations={'replace','upload'}
+    if (scope.workspace_id is None or scope.revision is None or operation not in {'chat',*intake_operations} or
             re.fullmatch(r'[a-f0-9]{64}', request_hash) is None):
         raise ValueError('AI_INTERACTION_INVALID')
     with Session(engine) as db, db.begin():
@@ -177,7 +189,7 @@ def claim_interaction(engine, scope: AttemptScope, *, operation, request_hash, p
         if len(repo_rows(db, AIInteraction, filters={'workspace_id': workspace.id}))>=200:
             raise DomainError('DEMO_LIMIT','This demo has reached its action limit.',429)
         active=repo_rows(db,AIInteraction,predicate=lambda row:row.state=='active' and row.lease_until>now)
-        if (len(active)>=4 or (operation=='replace' and sum(row.operation=='replace' for row in active)>=2) or
+        if (len(active)>=4 or (operation in intake_operations and sum(row.operation in intake_operations for row in active)>=2) or
                 any(row.workspace_id==workspace.id for row in active)):
             raise DomainError('ASSISTANT_BUSY','The front desk is busy. Try again shortly.',429)
         row=AIInteraction(id=uuid4(),workspace_id=workspace.id,generation=scope.generation,revision=scope.revision,

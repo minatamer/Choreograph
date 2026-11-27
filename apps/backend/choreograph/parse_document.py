@@ -5,7 +5,8 @@ import os
 import re
 import sys
 
-MAX_BYTES=2*1024*1024
+MAX_PDF_BYTES=5*1024*1024
+MAX_TEXT_FILE_BYTES=2*1024*1024
 MAX_TEXT=32_000
 
 
@@ -40,7 +41,8 @@ def memory_limit():
 
 
 def extract(data:bytes,kind:str):
-    if not data or len(data)>MAX_BYTES:
+    limit=MAX_PDF_BYTES if kind=='pdf' else MAX_TEXT_FILE_BYTES
+    if not data or len(data)>limit:
         raise ValueError('DOCUMENT_TOO_LARGE')
     if kind=='pdf':
         from pypdf import PdfReader
@@ -91,7 +93,9 @@ def extract(data:bytes,kind:str):
 if __name__=='__main__':
     try:
         job=memory_limit()
-        result=extract(sys.stdin.buffer.read(MAX_BYTES+1),sys.argv[1])
+        kind=sys.argv[1]
+        limit=MAX_PDF_BYTES if kind=='pdf' else MAX_TEXT_FILE_BYTES
+        result=extract(sys.stdin.buffer.read(limit+1),kind)
         print(json.dumps({'pages':result},ensure_ascii=True))
     except Exception:  # noqa: BLE001 - every child-parser failure must return a fixed code without document contents.
         print('{"code":"DOCUMENT_UNREADABLE"}')

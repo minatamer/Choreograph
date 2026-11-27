@@ -50,15 +50,31 @@ with tempfile.TemporaryDirectory(prefix='choreograph-object-smoke-') as private:
         claim=state['messages'][-1]['claims'][0]
         source=client.get('/v1/documents/'+claim['version_id']+'/source',headers=headers)
         assert source.status_code==200 and source.content.startswith(b'%PDF')
+        original_ids={item['id'] for item in state['documents']}
+        extra=(knowledge.PACK/'preparation-guide-v2.pdf').read_bytes()
+        added=command('/v1/documents',{'kind':'pdf','filename':'Guest Checklist.pdf',
+                                      'data':base64.b64encode(extra).decode()})
+        assert added['document_notice']['ready'] and state['uploads_left']==3
+        upload=next(item for item in state['documents'] if item['private'])
+        assert upload['title']=='Guest Checklist' and len(state['documents'])==7
+        assert original_ids=={item['id'] for item in state['documents'] if not item['private']}
+        assert client.get('/v1/documents/'+upload['id']+'/source',headers=headers).content==extra
+        command('/v1/chat',{'text':'Trusted person outside the home for pets?'})
+        assert any(item['version_id']==upload['id'] and 'trusted person outside the home' in item['excerpt']
+                   for item in state['messages'][-1]['claims'])
+        command('/v1/chat',{'text':'What cleaning supplies do you bring?'})
+        assert any(item['version_id']==claim['version_id'] for item in state['messages'][-1]['claims'])
         command('/v1/chat',{'text':'Reserve an appointment.'})
         assert state['messages'][-1]['cards']==['reserve'] and state['quote'] is None
         challenge=command('/v1/crm/connect',{})['oauth']
         command('/v1/crm/callback',{'state':challenge['state'],'code':'approved'})
         command('/v1/crm/consent',{'connection_id':state['connection']['id'],'confirm':True})
         command('/v1/draft',{'service':'regular','bedrooms':2},'put')
-        week=client.get('/v1/availability?week='+state['scenario']['week_start'],headers=headers).json()
-        day=next(item for item in week['days'] if item['date']==state['scenario']['alternative_date'])
-        assert day['slots']
+        alternative=state['scenario']['alternative_date']
+        window=client.get('/v1/availability',headers=headers,params={'start':alternative})
+        assert window.status_code==200,window.text
+        day=window.json()['days'][0]
+        assert day['date']==alternative and day['slots']
         command('/v1/draft',{'preferred_at':day['slots'][0]['start']},'put')
         action_key=str(uuid4());review=dict(state)
         accepted=command('/v1/bookings',{'accept_quote':True},action_key=action_key)
@@ -122,6 +138,6 @@ engine.dispose()
     assert all(b'fake-refresh' not in path.read_bytes() for path in Path(private).glob('*.bin'))
     engine.dispose();restarted.dispose()
 print(json.dumps({'storage':'encrypted-private-objects','sql_connections':0,'real_provider_calls':0,
-    'checks':['original_sources','guide_retrieval','rolling_discovery','quote','booking','idempotent_replay',
+    'checks':['original_sources','guide_retrieval','private_pdf_upload','additive_guide_retrieval','rolling_discovery','quote','booking','idempotent_replay',
               'reschedule','separate_process_scheduled_sync','refresh','browser_closed_scheduled_cleanup',
               'encrypted_credentials','no_tasks_route','scheduler_identity']}))

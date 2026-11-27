@@ -66,7 +66,8 @@ class Boundary:
         if scope["method"] in {"POST", "PUT", "PATCH"}:
             if headers.get(b"content-type", b"").split(b";")[0] != b"application/json":
                 return await reject(415, "JSON_REQUIRED")
-            limit = 2_850_000 if scope["path"].startswith("/v1/documents/") else 16_384
+            upload = scope["method"] == "POST" and scope["path"] == "/v1/documents"
+            limit = 7_050_000 if upload else 16_384
             body = bytearray()
             try:
                 async with asyncio.timeout(self.body_timeout):
@@ -74,9 +75,10 @@ class Boundary:
                         part = await receive()
                         if part["type"] == "http.disconnect":
                             return
-                        body.extend(part.get("body", b""))
-                        if len(body) > limit:
+                        chunk = part.get("body", b"")
+                        if len(body) + len(chunk) > limit:
                             return await reject(413, "BODY_TOO_LARGE")
+                        body.extend(chunk)
                         if not part.get("more_body", False):
                             break
             except TimeoutError:
@@ -190,7 +192,8 @@ def create_app(settings: Settings, engine=None, clock=None,assistant_provider=No
         service.bind_booking_messages(db,workspace,state.messages)
         from .contracts import DocumentView
         state.documents=[DocumentView(**item) for item in knowledge.documents(db,workspace)]
-        state.replacements_left=3-workspace.ingestion_attempts
+        state.uploads_left=max(0,knowledge.MAX_UPLOADS-sum(item.private for item in state.documents))
+        state.upload_attempts_left=max(0,knowledge.MAX_UPLOAD_ATTEMPTS-workspace.ingestion_attempts)
         from . import crm
         from .contracts import CRMConnectionView
         events=list(repo_rows(db, Outbox, filters={'workspace_id': workspace.id}, order=lambda candidate: (candidate.revision,)))

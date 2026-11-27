@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .parse_document import MAX_PDF_BYTES
+
 
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True,
@@ -199,7 +201,8 @@ class SessionView(Contract):
     calendar_last_week_start: date | None = None
     summary: Summary = Field(default_factory=Summary)
     documents: list[DocumentView] = Field(default_factory=list)
-    replacements_left: int = 3
+    uploads_left: int = 4
+    upload_attempts_left: int = 8
     connection: CRMConnectionView | None = None
     crm_available: bool = True
     crm_schema_setup_allowed: bool = False
@@ -247,9 +250,10 @@ class CRMSetup(CRMConsent):
     allow_schema: bool = False
 
 
-class ReplaceDocument(Command):
+class UploadDocument(Command):
     kind: Literal['pdf','text']
-    data: str = Field(min_length=1,max_length=2_796_204)
+    filename: str = Field(min_length=1,max_length=255)
+    data: str = Field(min_length=1,max_length=4*((MAX_PDF_BYTES+2)//3))
 
 
 class ReplacementNotice(Contract):

@@ -81,7 +81,7 @@ export function useGuest(autoInitialize=true,verify?:Verify){
     active.current?.abort();const controller=new AbortController();active.current=controller;const tag=++serial.current;
     last.current=operation;setPending(true);setError(null);
     try{
-      const action:VerificationAction|undefined=operation.path==='chat'?'assistant':operation.path==='reset'?'workspace':/^documents\/[^/]+\/replace$/.test(operation.path)?'documents':undefined;
+      const action:VerificationAction|undefined=operation.path==='chat'?'assistant':operation.path==='reset'?'workspace':operation.path==='documents'&&operation.method==='POST'?'documents':undefined;
       // Chat first lets the server validate its recent, session-bound human
       // receipt. Missing/expired receipts fail before any AI work and ask once.
       let proof=action&&action!=='assistant'?await verify?.(action,operation.key,controller.signal):undefined;

@@ -4,6 +4,7 @@ import binascii
 import copy
 import time
 from dataclasses import dataclass, field
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from . import ai_admission, assistant, knowledge, service
@@ -51,7 +52,7 @@ def _snapshot(app, db, workspace, body, request, operation, payload):
     profile = _profile(app, db, workspace)
     knowledge.attach_samples(db, workspace)
     manifest = {row.slot: str(row.version_id) for row in repo_rows(db, Manifest, filters={'workspace_id': workspace.id})}
-    if operation=='chat' and profile.provider!='fake' and len(manifest)!=len(knowledge.SLOTS):
+    if operation=='chat' and profile.provider!='fake' and not set(knowledge.SLOTS).issubset(manifest):
         raise DomainError('KNOWLEDGE_NOT_READY','Juniper’s document library is not ready yet. Please try again shortly.',503)
     return Snapshot(ai_admission.AttemptScope(workspace.id, workspace.generation, key, workspace.revision),
                     fingerprint, profile, manifest, workspace.timezone, copy.deepcopy(workspace.draft),
@@ -100,7 +101,7 @@ def chat(app, request, body, response):
         hits = []
         output = None
         if intent.guide_question and intent.intent != 'handoff':
-            if len(snapshot.manifest_ids)!=len(knowledge.SLOTS):
+            if not set(knowledge.SLOTS).issubset(snapshot.manifest_ids):
                 raise DomainError('KNOWLEDGE_NOT_READY','Juniper’s document library is not ready yet. Please try again shortly.',503)
             # No guest source or database connection is held while embedding.
             vector = knowledge.query_embedding(scoped.embedder, intent.guide_question)
@@ -127,30 +128,31 @@ def chat(app, request, body, response):
         raise
 
 
-def replace_document(app, slot, body, request):
+def _upload_available(db,workspace):
+    if not knowledge.uploads_left(db,workspace):
+        raise DomainError('DOCUMENT_LIMIT','This demo already has four guest documents.',422)
+    if workspace.ingestion_attempts >= knowledge.MAX_UPLOAD_ATTEMPTS:
+        raise DomainError('DOCUMENT_ATTEMPT_LIMIT','This demo has used its document processing attempts.',422)
+
+
+def upload_document(app, body, request):
     if app.state.engine is None:
         raise DomainError('STORAGE_UNAVAILABLE', 'Please try again in a moment.', 503)
     deadline = time.monotonic() + OPERATION_SECONDS
+    title=knowledge.upload_title(body.filename,body.kind)
     try:
         data = base64.b64decode(body.data, validate=True)
     except (ValueError, binascii.Error):
         raise DomainError('DOCUMENT_FORMAT', 'Choose a supported document.', 422) from None
-    payload = {**body.model_dump(mode='json'), 'slot': slot}
+    payload = body.model_dump(mode='json')
     with Session(app.state.engine, expire_on_commit=False) as db, db.begin():
         workspace, token = app.state.authorize(request, db, body)
-        snapshot, previous = _snapshot(app, db, workspace, body, request, 'document-replace', payload)
+        snapshot, previous = _snapshot(app, db, workspace, body, request, 'document-upload', payload)
         if previous is not None:
             return MutationView(state=app.state.full_view(db, workspace, token), **previous)
-        if slot not in knowledge.SLOTS:
-            raise DomainError('DOCUMENT_SLOT', 'Choose a document to replace.', 422)
-        if workspace.ingestion_attempts >= 3:
-            raise DomainError('DOCUMENT_LIMIT', 'This demo has used its three document replacements.', 422)
-        current = knowledge.authorized_slot(db,workspace,slot)
-        if current is None:
-            raise DomainError('DOCUMENT_UNAVAILABLE', 'Prepare the sample pack first.', 503)
-        title, expected = current.title, current.id
+        _upload_available(db,workspace)
     require_verification(app,request,'documents')
-    claim = ai_admission.claim_interaction(app.state.engine, snapshot.scope, operation='replace',
+    claim = ai_admission.claim_interaction(app.state.engine, snapshot.scope, operation='upload',
         request_hash=snapshot.request_hash, profile_id=snapshot.profile.profile_id,
         manifest_ids=snapshot.manifest_ids, now=app.state.clock())
     try:
@@ -159,9 +161,8 @@ def replace_document(app, slot, body, request):
         with Session(app.state.engine) as db, db.begin():
             workspace, _ = app.state.authorize(request, db, body)
             ai_admission.check_interaction(db, claim, workspace, app.state.clock())
-            if workspace.ingestion_attempts >= 3:
-                raise DomainError('DOCUMENT_LIMIT', 'This demo has used its three document replacements.', 422)
             service.workspace_lock(db,workspace)
+            _upload_available(db,workspace)
             workspace.ingestion_attempts += 1
             version = f'Guest {workspace.ingestion_attempts}'
         scoped = app.state.ai_runtime.for_scope(snapshot.scope, clock=app.state.clock, deadline=deadline)
@@ -169,15 +170,15 @@ def replace_document(app, slot, body, request):
         built = parsed = None
         try:
             _guard(app, request, body, claim, deadline)
-            parsed = knowledge.parse_version(data, body.kind, slot, title, version, app.state.clock(),
+            parsed = knowledge.parse_version(data, body.kind, f'guest-{uuid4()}', title, version, app.state.clock(),
                 owner=snapshot.scope.workspace_id, generation=snapshot.scope.generation,
                 spec=snapshot.profile, tokenizer=app.state.ai_runtime.tokenizer)
             _guard(app, request, body, claim, deadline)
             built = knowledge.embed_version(parsed, scoped.embedder)
             _guard(app, request, body, claim, deadline)
         except DomainError as error:
-            # Parsing/provider failures are an honest failed replacement, with
-            # the old ready manifest preserved and finite attempt accounted.
+            # Failed processing leaves the ready library unchanged and keeps
+            # the admitted processing attempt accounted for.
             notice = {'ready': False, 'code': error.code, 'message': error.message}
         with Session(app.state.engine, expire_on_commit=False) as db, db.begin():
             workspace, token = app.state.authorize(request, db, body)
@@ -185,13 +186,14 @@ def replace_document(app, slot, body, request):
             _deadline(deadline)
             def apply():
                 if notice is None:
-                    result = knowledge.publish_replacement(db, workspace, parsed, built,
-                        expected_version_id=expected, expected_revision=body.revision, now=app.state.clock())
+                    result = knowledge.publish_upload(db, workspace, parsed, built,
+                        expected_revision=body.revision, now=app.state.clock())
                 else:
                     result = notice
                 workspace.revision += 1
                 return {'request_id': None, 'document_notice': result}
-            result = service.idempotent(db, workspace, snapshot.scope.command_key, 'document-replace', payload, apply)
+            result = service.idempotent(db, workspace, snapshot.scope.command_key, 'document-upload', payload, apply)
+            _deadline(deadline)
             ai_admission.complete_interaction(db, claim, workspace, app.state.clock())
             return MutationView(state=app.state.full_view(db, workspace, token), **result)
     except BaseException:

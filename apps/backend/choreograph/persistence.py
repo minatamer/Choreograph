@@ -112,9 +112,11 @@ class ObjectSession:
     object_storage = True
 
     def __init__(self, engine):
+        from .guest_pdf_files import GuestPDFFile
         from .models import Base
         self.engine = engine
         self.models = {mapper.class_.__tablename__: mapper.class_ for mapper in Base.registry.mappers}
+        self.models[GuestPDFFile.__tablename__]=GuestPDFFile
         stored, self.generation = engine.load()
         self.data = {name: [self.models[name](**item) for item in entries] for name, entries in stored.items()
                      if name in self.models}
@@ -143,12 +145,14 @@ class ObjectSession:
         finally:
             self.close()
 
-    def hold_lease(self, name):
-        if name in self.leases:return
-        lease=self.engine.acquire(name)
+    def hold_lease(self, name, *, wait=True):
+        if name in self.leases:return True
+        lease=self.engine.acquire(name,wait=wait)
+        if lease is None:return False
         self.leases[name]=lease
         current,generation=self.engine.load()
         if generation!=self.generation:self.rebase(current,generation)
+        return True
 
     def records(self, model, *, filters=None):
         filters=filters or {}
@@ -215,7 +219,10 @@ class ObjectSession:
         import hashlib
         import math
 
+        from .guest_pdf_files import GuestPDFFile, external_pdf
         from .models import (
+            CANONICAL_DOCUMENT_SLOTS,
+            MAX_DOCUMENT_INGESTION_ATTEMPTS,
             Chunk,
             Connection,
             DocumentVersion,
@@ -224,6 +231,7 @@ class ObjectSession:
             Reservation,
             Workspace,
         )
+        from .parse_document import MAX_PDF_BYTES, MAX_TEXT_FILE_BYTES
         for name, entries in self.data.items():
             table = self.models[name].__table__
             unique = [list(table.primary_key.columns)] + [list(item.columns) for item in table.constraints
@@ -247,6 +255,7 @@ class ObjectSession:
                         raise ValueError('STORAGE_REFERENCE_INVALID')
         profiles={row.id:row for row in self.data.get(EmbeddingProfile.__tablename__,[])}
         documents={row.id:row for row in self.data.get(DocumentVersion.__tablename__,[])}
+        files={row.id:row for row in self.data.get(GuestPDFFile.__tablename__,[])}
         workspaces={row.id:row for row in self.data.get(Workspace.__tablename__,[])}
         initial_profiles={row['id']:row for row in self.initial.get(EmbeddingProfile.__tablename__,[])}
         for profile in self.data.get(EmbeddingProfile.__tablename__,[]):
@@ -257,13 +266,43 @@ class ObjectSession:
             current=workspaces.get(old['id'])
             if current and current.embedding_profile_id!=old['embedding_profile_id']:
                 raise ValueError('EMBEDDING_PROFILE_IMMUTABLE')
+        if any(not 0 <= workspace.ingestion_attempts <= MAX_DOCUMENT_INGESTION_ATTEMPTS
+               for workspace in workspaces.values()):
+            raise ValueError('STORAGE_DOCUMENT_INVALID')
         for document in documents.values():
-            if (len(document.source)>2_097_152 or not 1<=document.page_count<=10 or
-                    hashlib.sha256(document.source).hexdigest()!=document.sha256):
+            if not 1<=document.page_count<=10:raise ValueError('STORAGE_DOCUMENT_INVALID')
+            if external_pdf(document):
+                file=files.get(document.id)
+                if (file is None or file.purging or file.delete_after is not None or
+                        file.workspace_id!=document.owner_id or file.generation!=document.generation):
+                    raise ValueError('STORAGE_DOCUMENT_INVALID')
+                continue
+            limit=(MAX_PDF_BYTES if document.owner_id is not None and document.media_type=='application/pdf'
+                   else MAX_TEXT_FILE_BYTES)
+            if len(document.source)>limit or hashlib.sha256(document.source).hexdigest()!=document.sha256:
                 raise ValueError('STORAGE_DOCUMENT_INVALID')
+        for file in files.values():
+            if file.generation<1 or (file.delete_after is None and (
+                    file.purging or file.id not in documents or not external_pdf(documents[file.id]))):
+                raise ValueError('STORAGE_DOCUMENT_INVALID')
+        initial_manifests = {(row['workspace_id'], row['slot']): row['version_id']
+                             for row in self.initial.get(Manifest.__tablename__, [])}
+        manifests = {(row.workspace_id, row.slot): row.version_id for row in self.data.get(Manifest.__tablename__, [])}
         for old in self.initial.get(DocumentVersion.__tablename__,[]):
-            document=documents.get(old['id'])
-            if document is not None and any(getattr(document,key)!=value for key,value in old.items() if key!='state'):
+            document = documents.get(old['id'])
+            if document is None:
+                continue
+            changed = {key for key, value in old.items() if key != 'state' and getattr(document, key) != value}
+            if not changed:
+                continue
+            owner = workspaces.get(document.owner_id)
+            legacy_link = (document.owner_id, old['slot'])
+            restored = documents.get(manifests.get(legacy_link))
+            if (changed != {'slot'} or owner is None or not owner.active or owner.generation != document.generation or
+                    old['state'] != 'ready' or document.state != 'ready' or old['slot'] not in CANONICAL_DOCUMENT_SLOTS or
+                    document.slot != f'guest-{document.id}' or initial_manifests.get(legacy_link) != document.id or
+                    manifests.get((owner.id, document.slot)) != document.id or restored is None or
+                    restored.owner_id is not None or restored.slot != old['slot']):
                 raise ValueError('DOCUMENT_IDENTITY_IMMUTABLE')
         initial_connections={(row['workspace_id'],row['id']):row for row in self.initial.get(Connection.__tablename__,[])}
         for connection in self.data.get(Connection.__tablename__,[]):

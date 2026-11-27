@@ -59,11 +59,13 @@ test('fresh proof rejection has no automatic retry loop and ordinary failures do
  }
 });
 
-test('document replacement retains a fresh check and explicit rejected-proof recovery',async()=>{
+test('uploading a document retains a fresh check and explicit rejected-proof recovery',async()=>{
  const h=guest(async(path,options,n)=>{if(n===1)throw new ApiError('VERIFICATION_REQUIRED');return {state};});
- await h.hook.mutate('documents/preparation/replace',{kind:'text',data:'synthetic'});
+ await h.hook.mutate('documents',{kind:'text',filename:'test-guide.txt',data:'synthetic'});
  assert.equal(h.calls[0].options.proof,'fresh-proof');assert.equal(h.checks.length,2);
  assert.equal(h.checks[0][0],'documents');assert.equal(h.checks[1][3],true);
+ assert.equal(h.calls[1].options.key,h.calls[0].options.key);
+ assert.equal(h.calls[1].options.body.filename,'test-guide.txt');
 });
 
 const bridgeDependencies={'@/lib/bridge':{approvedRoute,boundedBody},'@/lib/private-api':{

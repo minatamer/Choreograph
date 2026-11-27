@@ -13,7 +13,7 @@ const steps=[
  {target:'overview',business:true,page:'overview',title:'Now, the business side.',text:'Follow incoming requests, confirmed bookings and booked value.'},
  {target:'review',business:true,page:'requests',title:'You’re in control.',text:'Customer bookings arrive here with their reserved time and cleaner. Review the details, reschedule or manage the booking.'},
  {target:'calendar',business:true,page:'calendar',title:'See the whole week.',text:'This is the full staff calendar. Approved bookings appear alongside Juniper’s existing jobs. Change the week to explore.'},
- {target:'documents',business:true,page:'guides',title:'The pages behind the answers.',text:'Six documents are already uploaded. Open the original pages, or try a revised document and ask again. Replies link to the source they used.'},
+ {target:'documents',business:true,page:'guides',title:'The pages behind the answers.',text:'Open Juniper’s six guides or upload up to four of your own. The front desk can use both and link to the pages it cites.'},
  {target:'hubspot',business:true,page:'connections',title:'Your HubSpot. Your choice.',text:'Both paths use Juniper. Connect your own HubSpot to follow approved bookings after sync. You can disconnect, or uninstall through Finish demo or HubSpot Connected Apps.'},
 ] as const;
 type Layout={view:TourViewport;hole:TourBox|null;card:TourBox};

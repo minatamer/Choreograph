@@ -104,7 +104,7 @@ function ChatWelcome({starters,busy,animate,onShown,onSend,anchor}:{starters:Sta
   <div className="message-body welcome-content">
    <h2>Hi, I’m Juniper’s assistant.</h2>
    <p className="message-text"><ReplyText animate={introduction} text="Let’s make room for your day. I can help you choose a clean, get a quote and find a time that works for you."/></p>
-   <p className="welcome-guidance">Curious about what’s included, pets or changing plans? Ask me — I’ll look through Juniper’s six guides and link to the pages behind my answers.</p>
+   <p className="welcome-guidance">Curious about what’s included, pets or changing plans? Ask me and I’ll link to the documents behind my answers.</p>
    <div className="welcome-guide-questions" role="group" aria-label="Ask Juniper’s guides">{[GUIDE_SHORTCUTS[0],GUIDE_SHORTCUTS[1],GUIDE_SHORTCUTS[5]].map(choice=><button type="button" key={choice.text} disabled={busy} onClick={()=>onSend(choice.text)}>{choice.label}<span aria-hidden="true">↗</span></button>)}</div>
    <div className="welcome-start-label">Or, let’s plan your clean.</div><div className="chat-starters">{starters.map(start=><button type="button" key={start.title} disabled={busy} onClick={()=>onSend(start.text)}><span aria-hidden="true">{start.icon}</span><strong>{start.title}</strong><small>{start.detail}</small></button>)}</div>
   </div>

@@ -1,4 +1,5 @@
 """Recent human verification is scoped, finite and independent of AI authority."""
+import base64
 import json
 from dataclasses import replace
 from datetime import timedelta
@@ -37,7 +38,7 @@ def protected(database):
         count = 0
 
         def interpret(self, *args):
-            self.count += 1
+            type(self).count += 1
             return super().interpret(*args)
 
     provider = Counted()
@@ -169,8 +170,8 @@ def test_renewed_receipt_cannot_outlive_its_guest_workspace(protected):
 def test_reset_and_document_upload_still_require_fresh_verification(protected):
     client, headers, state, _, calls, provider, proof, _ = protected
     old = client.cookies.get(CHAT_COOKIE)
-    rejected = command(client, headers, state, {'kind': 'text', 'data': 'Tm8='},
-                       '/v1/documents/preparation/replace', method='post')
+    rejected = command(client, headers, state, {'kind': 'text', 'filename': 'Guest.txt', 'data': 'Tm8='},
+                       '/v1/documents', method='post')
     assert rejected.status_code == 403 and rejected.json()['code'] == 'VERIFICATION_REQUIRED'
     rejected = client.post('/v1/reset', headers=headers, json={'generation': state['generation'], 'timezone': 'UTC'})
     assert rejected.status_code == 403 and len(calls) == 1 and provider.count == 0
@@ -183,3 +184,10 @@ def test_reset_and_document_upload_still_require_fresh_verification(protected):
     client.cookies.set(CHAT_COOKIE, old, domain='testserver.local', path='/')
     assert command(client, headers, state, {'text': 'Hello'}, '/v1/chat', method='post').status_code == 403
     assert provider.count == 0 and len(calls) == 2
+    fresh = proof('documents')
+    accepted = command(client, {**headers, **fresh}, state, {
+        'kind': 'text', 'filename': 'Guest Parking.txt',
+        'data': base64.b64encode(b'Use the marked guest parking spaces behind the garage.').decode(),
+    }, '/v1/documents', fresh['idempotency-key'], method='post')
+    assert accepted.status_code == 200 and accepted.json()['document_notice']['ready']
+    assert accepted.json()['state']['uploads_left'] == 3 and len(calls) == 3 and provider.count == 0

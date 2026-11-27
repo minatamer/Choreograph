@@ -1,5 +1,6 @@
 """Small interpretation/retrieval/command vocabulary, shared with ordinary controls."""
 import re
+from copy import copy
 from datetime import datetime, time, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -20,6 +21,13 @@ def is_reservation_shortcut(text):
 
 
 class FakeAssistant:
+    document_titles = ()
+
+    def with_context(self,context):
+        bound=copy(self)
+        bound.document_titles=tuple(title.lower() for title in context.get('document_titles',()) if len(title.split())>=2)
+        return bound
+
     def interpret(self,text,draft,zone,local_date):
         q=text.lower();service_name='move-out' if re.search(r'mov(?:e|ing)[ -]?out',q) else 'deep' if 'deep' in q else 'regular' if 'regular' in q else None
         match=re.search(r'\b(one|two|three|four|[1-9])[ -]?(?:bedrooms?|beds?|br)\b',q)
@@ -43,7 +51,8 @@ class FakeAssistant:
             if match_time[3]=='am' and hour==12:hour=0
             requested_time=f'{hour:02}:{minute:02}'
         guide_pattern=r'include|carpet|shampoo|pets?|cats?|dogs?|suppl|product|equipment|method|how.*clean|prepar|access|key|fragrance|unscented|allerg|guarantee|deposit|hazard|mould|pest|refund|cancellation|rescheduling|heavy furniture|service area|parking|insurance|insured|discount|payment'
-        guidance=bool(re.search(guide_pattern,q))
+        named_guide=any(re.search(rf'(?<!\w){re.escape(title)}(?!\w)',q) for title in self.document_titles)
+        guidance=bool(re.search(guide_pattern,q)) or named_guide
         period='morning' if 'morning' in q else 'afternoon' if 'afternoon' in q else None
         schedule=bool(date_value or requested_time or re.search(r'available|free this|show.*week|this week|morning appointment|afternoon appointment|find.*time|unavailable',q))
         intent='schedule' if schedule else 'guide' if guidance else 'quote' if re.search(r'quote|cost|price|how much',q) else 'change' if service_name or rooms or oven is not None else 'greeting' if re.fullmatch(r'(hi|hello|hey|thanks|thank you)[!. ]*',q) else 'clarify'
@@ -55,8 +64,9 @@ class FakeAssistant:
         if re.search(r'(?:cancel|reschedule|move|change).*(?:appointment|booking|reservation)|\b(?:cancel|reschedule) (?:it|my clean)\b|mark.*complete',q) and not guidance:intent='manage'
         if re.search(r'confirm.*book|book (?:it|this|the clean)|reserve (?:it|this)|send.*request',q) and intent not in {'booking','manage'}:intent='review'
         guide_parts=[part.strip() for part in re.split(r'[?!.]',text) if re.search(guide_pattern,part,re.I)]
+        guide_question=text.strip() if named_guide else '? '.join(guide_parts) if guidance else None
         return Interpretation(intent=intent,service=service_name,bedrooms=rooms,oven=oven,
-                              requested_date=date_value,requested_time=requested_time,guide_question='? '.join(guide_parts) if guidance else None,period=period)
+                              requested_date=date_value,requested_time=requested_time,guide_question=guide_question,period=period)
 
     def evidence(self,question,hits):
         untrusted=' '.join(hit.node.text.lower() for hit in hits)

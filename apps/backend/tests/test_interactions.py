@@ -99,7 +99,7 @@ def test_failed_provider_key_cannot_repeat_but_completed_chat_replays_without_pr
         broken = True
 
         def interpret(self, *args):
-            self.calls += 1
+            type(self).calls += 1
             if self.broken:
                 raise DomainError('ASSISTANT_UNAVAILABLE', 'Please try again later.', 503)
             return super().interpret(*args)
@@ -124,17 +124,19 @@ def test_failed_provider_key_cannot_repeat_but_completed_chat_replays_without_pr
         client.close()
 
 
-def test_failed_replacement_preserves_ready_source_and_consumes_durable_attempt(database):
+def test_failed_upload_preserves_ready_sources_and_consumes_durable_attempt(database):
     client, headers, state, _ = start(database)
     slot = 'preparation'
     try:
         before = next(item['id'] for item in state['documents'] if item['slot'] == slot)
-        result = command(client, headers, state, {'kind': 'pdf', 'data': base64.b64encode(b'not a pdf').decode()},
-                         f'/v1/documents/{slot}/replace', method='post')
+        result = command(client, headers, state,
+                         {'kind': 'pdf', 'filename': 'Invalid.pdf', 'data': base64.b64encode(b'not a pdf').decode()},
+                         '/v1/documents', method='post')
         assert result.status_code == 200
         payload = result.json()
         assert payload['document_notice']['ready'] is False
-        assert payload['state']['replacements_left'] == 2
+        assert payload['state']['uploads_left'] == 4
+        assert payload['state']['upload_attempts_left'] == 7
         assert payload['state']['revision'] == state['revision'] + 1
         with Session(database[0]) as db:
             workspace = db.get(Workspace, UUID(state['workspace_id']))
@@ -145,7 +147,7 @@ def test_failed_replacement_preserves_ready_source_and_consumes_durable_attempt(
         client.close()
 
 
-def test_delayed_replacement_cannot_publish_over_an_edit_and_does_not_refund_attempt(database):
+def test_delayed_upload_cannot_publish_over_an_edit_and_does_not_refund_attempt(database):
     entered, release = Event(), Event()
 
     class SlowEmbedding(knowledge.FakeEmbedding):
@@ -160,9 +162,9 @@ def test_delayed_replacement_cannot_publish_over_an_edit_and_does_not_refund_att
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:
             result = pool.submit(command, client, headers.copy(), state,
-                {'kind': 'text', 'data': base64.b64encode(
+                {'kind': 'text', 'filename': 'Guest preparation.txt', 'data': base64.b64encode(
                     b'Fictional Juniper preparation guide. Please keep pets safely outside the cleaning rooms.').decode()},
-                '/v1/documents/preparation/replace', str(uuid4()), 'post')
+                '/v1/documents', str(uuid4()), 'post')
             try:
                 assert entered.wait(8)
                 changed = command(client, headers, state, {'service': 'deep'})
@@ -175,6 +177,7 @@ def test_delayed_replacement_cannot_publish_over_an_edit_and_does_not_refund_att
             assert workspace.ingestion_attempts == 1
             assert workspace.draft['service'] == 'deep'
             assert str(db.get(Manifest, (workspace.id, 'preparation')).version_id) == before
+        assert len(client.get('/v1/session', headers=headers).json()['documents']) == 6
     finally:
         release.set()
         client.close()

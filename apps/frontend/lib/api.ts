@@ -9,6 +9,7 @@ export type Quote=components['schemas']['QuoteView'];
 export type RequestRecord=components['schemas']['RequestView'];
 export type KnowledgeDocument=components['schemas']['DocumentView'];
 export type DocumentDetail=components['schemas']['DocumentDetail'];
+export type DocumentUpload=Pick<components['schemas']['UploadDocument'],'kind'|'filename'|'data'>;
 export type VerificationConfig=components['schemas']['VerificationView'];
 export class ApiError extends Error {
   constructor(public code:string,message:string,public status:number){super(message);}

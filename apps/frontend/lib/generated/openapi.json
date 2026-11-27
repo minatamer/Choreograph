@@ -610,30 +610,19 @@
         }
       }
     },
-    "/v1/documents/{slot}/replace": {
+    "/v1/documents": {
       "post": {
-        "summary": "Replacement",
-        "operationId": "replacement_v1_documents__slot__replace_post",
-        "parameters": [
-          {
-            "name": "slot",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Slot"
-            }
-          }
-        ],
+        "summary": "Upload",
+        "operationId": "upload_v1_documents_post",
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReplaceDocument"
+                "$ref": "#/components/schemas/UploadDocument"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -2067,43 +2056,6 @@
         ],
         "title": "QuoteView"
       },
-      "ReplaceDocument": {
-        "properties": {
-          "generation": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Generation"
-          },
-          "revision": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Revision"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "pdf",
-              "text"
-            ],
-            "title": "Kind"
-          },
-          "data": {
-            "type": "string",
-            "maxLength": 2796204,
-            "minLength": 1,
-            "title": "Data"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "generation",
-          "revision",
-          "kind",
-          "data"
-        ],
-        "title": "ReplaceDocument"
-      },
       "ReplacementNotice": {
         "properties": {
           "ready": {
@@ -2447,10 +2399,15 @@
             "type": "array",
             "title": "Documents"
           },
-          "replacements_left": {
+          "uploads_left": {
             "type": "integer",
-            "title": "Replacements Left",
-            "default": 3
+            "title": "Uploads Left",
+            "default": 4
+          },
+          "upload_attempts_left": {
+            "type": "integer",
+            "title": "Upload Attempts Left",
+            "default": 8
           },
           "connection": {
             "anyOf": [
@@ -2496,7 +2453,8 @@
           "calendar_last_week_start",
           "summary",
           "documents",
-          "replacements_left",
+          "uploads_left",
+          "upload_attempts_left",
           "connection",
           "crm_available",
           "crm_schema_setup_allowed"
@@ -2682,6 +2640,50 @@
           "booked_cents"
         ],
         "title": "Summary"
+      },
+      "UploadDocument": {
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Generation"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "text"
+            ],
+            "title": "Kind"
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Filename"
+          },
+          "data": {
+            "type": "string",
+            "maxLength": 6990508,
+            "minLength": 1,
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "generation",
+          "revision",
+          "kind",
+          "filename",
+          "data"
+        ],
+        "title": "UploadDocument"
       },
       "ValidationError": {
         "properties": {

@@ -1,9 +1,10 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import type {PDFDocumentLoadingTask,RenderTask} from 'pdfjs-dist';
+import {readPdfSource} from '@/lib/document-files';
 import {Mark} from './ui';
 
-/** Lazy thumbnails always read this guest's authorized version, including replacements. */
+/** Lazy thumbnails read each source through the guest’s authorized document route. */
 export function SourceThumbnail({version,page,mediaType,title}:{version:string;page:number;mediaType:string;title:string}){
  const root=useRef<HTMLSpanElement>(null),canvas=useRef<HTMLCanvasElement>(null);
  const [visible,setVisible]=useState(false),[ready,setReady]=useState(false),[problem,setProblem]=useState(false),[text,setText]=useState('');
@@ -22,8 +23,8 @@ export function SourceThumbnail({version,page,mediaType,title}:{version:string;p
    }
    const pdfjs=await import('pdfjs-dist');pdfjs.GlobalWorkerOptions.workerSrc='/vendor/pdfjs/pdf.worker.min.mjs';
    const response=await fetch(`/api/demo/documents/${version}/source`,{cache:'no-store',signal:controller.signal});
-   if(!response.ok)throw Error('unavailable');const data=new Uint8Array(await response.arrayBuffer());
-   if(data.length>2_097_152)throw Error('large');if(disposed)return;
+   if(!response.ok)throw Error('unavailable');const data=await readPdfSource(response);
+   if(disposed)return;
    loading=pdfjs.getDocument({data,useSystemFonts:true,standardFontDataUrl:'/vendor/pdfjs/standard_fonts/',cMapUrl:'/vendor/pdfjs/cmaps/',cMapPacked:true,wasmUrl:'/vendor/pdfjs/wasm/',enableXfa:false});
    const document=await loading.promise;if(disposed)return;const source=await document.getPage(page);if(disposed)return;
    const natural=source.getViewport({scale:1}),view=source.getViewport({scale:320/natural.width});const node=canvas.current;if(!node)return;

@@ -243,7 +243,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/documents/{slot}/replace": {
+    "/v1/documents": {
         parameters: {
             query?: never;
             header?: never;
@@ -252,8 +252,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Replacement */
-        post: operations["replacement_v1_documents__slot__replace_post"];
+        /** Upload */
+        post: operations["upload_v1_documents_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -813,20 +813,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["QuoteItem"][];
         };
-        /** ReplaceDocument */
-        ReplaceDocument: {
-            /** Generation */
-            generation: number;
-            /** Revision */
-            revision: number;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "pdf" | "text";
-            /** Data */
-            data: string;
-        };
         /** ReplacementNotice */
         ReplacementNotice: {
             /** Ready */
@@ -950,10 +936,15 @@ export interface components {
             /** Documents */
             documents: components["schemas"]["DocumentView"][];
             /**
-             * Replacements Left
-             * @default 3
+             * Uploads Left
+             * @default 4
              */
-            replacements_left: number;
+            uploads_left: number;
+            /**
+             * Upload Attempts Left
+             * @default 8
+             */
+            upload_attempts_left: number;
             connection: components["schemas"]["CRMConnectionView"] | null;
             /**
              * Crm Available
@@ -1057,6 +1048,22 @@ export interface components {
              * @default 0
              */
             booked_cents: number;
+        };
+        /** UploadDocument */
+        UploadDocument: {
+            /** Generation */
+            generation: number;
+            /** Revision */
+            revision: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "text";
+            /** Filename */
+            filename: string;
+            /** Data */
+            data: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1569,18 +1576,16 @@ export interface operations {
             };
         };
     };
-    replacement_v1_documents__slot__replace_post: {
+    upload_v1_documents_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                slot: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReplaceDocument"];
+                "application/json": components["schemas"]["UploadDocument"];
             };
         };
         responses: {

@@ -140,15 +140,16 @@ def test_document_http_authorization_replay_reset(database):
             assert source.status_code==200 and source.content.startswith(b'%PDF')
             detail=(await client.get(f"/v1/documents/{doc['id']}")).json()
             assert any(p['page']==2 and 'Carpet shampooing' in p['content'] for p in detail['passages'])
-            request={'generation':state['generation'],'revision':state['revision'],'kind':'pdf',
+            request={'generation':state['generation'],'revision':state['revision'],'kind':'pdf','filename':'Guest Guide.pdf',
                      'data':base64.b64encode((knowledge.PACK/'preparation-guide-v2.pdf').read_bytes()).decode()}
             action={'x-csrf-token':state['csrf'],'idempotency-key':str(uuid4())}
-            first=await client.post('/v1/documents/preparation/replace',json=request,headers=action)
+            first=await client.post('/v1/documents',json=request,headers=action)
             assert first.status_code==200,first.text
             assert first.json()['document_notice']['ready']
-            replay=await client.post('/v1/documents/preparation/replace',json=request,headers=action)
-            assert replay.json()['replayed'] and replay.json()['state']['replacements_left']==2
+            replay=await client.post('/v1/documents',json=request,headers=action)
+            assert replay.json()['replayed'] and replay.json()['state']['uploads_left']==3
             current=first.json()['state'];private=next(d for d in current['documents'] if d['private'])
+            assert len(current['documents'])==7 and private['title']=='Guest Guide'
             async with httpx.AsyncClient(transport=transport,base_url=settings.origin,headers=headers) as other:
                 await other.post('/v1/session',json={'timezone':'UTC'})
                 assert (await other.get(f"/v1/documents/{private['id']}/source")).status_code==404

@@ -22,10 +22,15 @@ from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .ai_admission import FAKE_SPEC
+from .parse_document import MAX_PDF_BYTES, MAX_TEXT_FILE_BYTES
 
 
 class Base(DeclarativeBase):
     pass
+
+
+CANONICAL_DOCUMENT_SLOTS = ('service', 'preparation', 'access', 'changes', 'safety', 'questions')
+MAX_DOCUMENT_INGESTION_ATTEMPTS = 8
 
 
 class Workspace(Base):
@@ -46,7 +51,11 @@ class Workspace(Base):
     purged_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
     crm_mode: Mapped[str] = mapped_column(String(24), default="skipped")
     embedding_profile_id: Mapped[str] = mapped_column(ForeignKey('embedding_profiles.id'), default=FAKE_SPEC.profile_id)
-    __table_args__ = (CheckConstraint("expires_at > created_at"), CheckConstraint("generation > 0"),)
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at"), CheckConstraint("generation > 0"),
+        CheckConstraint(f"ingestion_attempts BETWEEN 0 AND {MAX_DOCUMENT_INGESTION_ATTEMPTS}",
+                        name="workspaces_ingestion_attempts_check"),
+    )
 
 
 class Catalogue(Base):
@@ -145,7 +154,14 @@ class DocumentVersion(Base):
     page_count: Mapped[int] = mapped_column(Integer)
     state: Mapped[str] = mapped_column(String(24), default="ready")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    __table_args__ = (CheckConstraint("octet_length(source) <= 2097152"), CheckConstraint("page_count BETWEEN 1 AND 10"),)
+    __table_args__ = (
+        CheckConstraint(
+            "octet_length(source) <= CASE WHEN owner_id IS NOT NULL AND media_type = 'application/pdf' "
+            f"THEN {MAX_PDF_BYTES} ELSE {MAX_TEXT_FILE_BYTES} END",
+            name="document_versions_source_check",
+        ),
+        CheckConstraint("page_count BETWEEN 1 AND 10"),
+    )
 
 
 class Manifest(Base):

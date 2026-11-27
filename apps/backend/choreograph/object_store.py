@@ -116,6 +116,19 @@ class FileObjects:
                 if os.path.exists(temporary): os.unlink(temporary)
         return hashlib.sha256(data).hexdigest()
 
+    def delete(self, name, generation=None):
+        with self.lock():
+            if generation is not None and self._read(name)[1] not in {'0',generation}:
+                raise _busy()
+            try:
+                self._path(name).unlink()
+            except FileNotFoundError:
+                return
+            if os.name != 'nt':
+                directory = os.open(self.root, os.O_RDONLY)
+                try: os.fsync(directory)
+                finally: os.close(directory)
+
     def close(self):
         pass
 
@@ -193,13 +206,20 @@ class GCSObjects:
             raise DomainError('STORAGE_UNAVAILABLE','Private storage returned invalid metadata.',503)
         return str(int(text))
 
-    def read(self, name):
+    def _object_path(self, name):
         from urllib.parse import quote
-        path = f'https://storage.googleapis.com/storage/v1/b/{self.bucket}/o/{quote(_key(name), safe="")}'
+        return f'https://storage.googleapis.com/storage/v1/b/{self.bucket}/o/{quote(_key(name), safe="")}'
+
+    def _metadata(self, path):
         status,body=self._request('get',path)
-        if status == 404: return None, '0'
+        if status == 404: return None
         if status != 200: raise DomainError('STORAGE_UNAVAILABLE', 'Please try again shortly.', 503)
-        info = self._json(body); generation = self._number(info.get('generation'),1)
+        return self._json(body)
+
+    def read(self, name):
+        path=self._object_path(name);info=self._metadata(path)
+        if info is None:return None,'0'
+        generation = self._number(info.get('generation'),1)
         if int(self._number(info.get('size'))) > MAX_BYTES: raise ValueError('STORAGE_SIZE_INVALID')
         status,body=self._request('get',path,params={'alt': 'media', 'generation': generation},limit=MAX_BYTES)
         if status != 200:
@@ -218,6 +238,17 @@ class GCSObjects:
         if status not in {200, 201}:
             raise DomainError('STORAGE_UNAVAILABLE', 'Please try again shortly.', 503)
         return self._number(self._json(body).get('generation'),1)
+
+    def delete(self, name, generation=None):
+        path=self._object_path(name)
+        if generation is None:
+            info=self._metadata(path)
+            if info is None:return
+            generation=self._number(info.get('generation'),1)
+        status,_=self._request('delete',path,params={'ifGenerationMatch':generation})
+        if status in {409,412,429}:raise _busy()
+        if status not in {204,404}:
+            raise DomainError('STORAGE_UNAVAILABLE', 'Please try again shortly.', 503)
 
     def close(self):
         self.session.close()

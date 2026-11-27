@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from . import crm, knowledge, service
+from . import crm, guest_pdf_files, knowledge, service
 from .hubspot import KEY_PROPERTY, CRMFailure
 from .models import (
     Activity,
@@ -231,7 +231,7 @@ def retire_workspace(db,workspace,now):
     service.workspace_lock(db,workspace)
     workspace.active=False;workspace.generation+=1;workspace.revision+=1
     workspace.messages=[];workspace.draft={};workspace.scenario={}
-    knowledge.purge_private(db,workspace)
+    knowledge.purge_private(db,workspace,now)
     for connection in repo_rows(db, Connection, filters={'workspace_id': workspace.id}, lock=True):
         crm.connection_lock(db,connection)
         if connection.state in {'finished','retired'}:continue
@@ -256,7 +256,7 @@ def maintenance(engine,now):
         for workspace in repo_rows(db,Workspace,predicate=lambda row:row.active and row.expires_at<=now,limit=10,lock=True):
             retire_workspace(db,workspace,now);retired+=1
         for workspace in repo_rows(db,Workspace,filters={'active':False},limit=256,lock=True):
-            knowledge.purge_private(db,workspace)
+            knowledge.purge_private(db,workspace,now)
             workspace.messages=[];workspace.draft={};workspace.scenario={}
             outstanding=repo_first(db,Outbox,filters={'workspace_id':workspace.id},predicate=lambda row:
                 row.state in {'pending','retrying','reconciling','processing','needs_attention'})
@@ -269,6 +269,7 @@ def maintenance(engine,now):
             if workspace.expires_at<now-timedelta(hours=24) and not unknown:db.delete(workspace)
         recover_exhausted(db,now)
         expire_delivery_window(db,now)
+    guest_pdf_files.sweep(engine,now)
     return retired
 
 

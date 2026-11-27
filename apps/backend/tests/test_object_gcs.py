@@ -47,6 +47,13 @@ class Storage:
         if expected!=actual:return Reply(412)
         self.objects[name]=(actual+1,kwargs['data'])
         return Reply(data={'generation':str(actual+1)})
+    def delete(self,url,**kwargs):
+        self.calls.append(('DELETE',url,kwargs))
+        name=unquote(url.split('/o/')[1]);item=self.objects.get(name)
+        if not item:return Reply(404)
+        if str(item[0])!=kwargs['params']['ifGenerationMatch']:return Reply(412)
+        del self.objects[name]
+        return Reply(204)
     def close(self):self.closed=True
 
 
@@ -92,6 +99,27 @@ def test_throttling_retries_only_the_same_conditional_object_write(monkeypatch):
     writes=[kwargs for method,_,kwargs in session.calls if method=='POST']
     assert len(writes)==4 and pauses==[.4,.8,1.6]
     assert all(item['params']==writes[0]['params'] and item['data']==b'encrypted' for item in writes)
+
+
+def test_guest_pdf_delete_observes_generation_before_removing_bytes(monkeypatch):
+    session=Storage();store=GCSObjects('test-private-bucket',session=session)
+    name='guest-pdfs/example/1/version'
+    reservation=store.replace(name,b'','0')
+    delete=session.delete
+
+    def upload_between_metadata_and_delete(url,**kwargs):
+        store.replace(name,b'encrypted PDF',reservation)
+        return delete(url,**kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(session,'delete',upload_between_metadata_and_delete)
+        with pytest.raises(DomainError,match='WRITE_RETRY'):store.delete(name)
+    assert store.read(name)==(b'encrypted PDF','2')
+    store.delete(name)
+    store.delete(name)
+    assert store.read(name)==(None,'0')
+    deletes=[kwargs for method,_,kwargs in session.calls if method=='DELETE']
+    assert [item['params'] for item in deletes]==[{'ifGenerationMatch':'1'},{'ifGenerationMatch':'2'}]
 
 
 def test_concurrent_file_reads_and_replacements_never_lose_a_cas_update(tmp_path):

@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_requests import NOW, command
 
-from choreograph import jobs, knowledge
+from choreograph import jobs
 from choreograph.api import create_app
 from choreograph.errors import DomainError
 from choreograph.hubspot import FakeHubSpot
@@ -20,12 +20,12 @@ from choreograph.settings import Settings
 
 
 @pytest.fixture
-def object_database(tmp_path):
+def object_database(tmp_path,object_seed):
     key=base64.urlsafe_b64encode(bytes(32)).decode()
     settings=Settings.parse({'DATABASE_ENABLED':'false','FAKE_MODE':'true',
         'CHOREOGRAPH_BRIDGE_SECRET':'test-only-'+'x'*40,'CHOREOGRAPH_TOKEN_KEY':key},testing=True)
     engine=ObjectEngine(FileObjects(tmp_path/'private'),key)
-    with Session(engine) as db,db.begin():knowledge.prepare_samples(db,NOW)
+    engine.save(object_seed,'0')
     yield engine,settings
     engine.dispose()
 

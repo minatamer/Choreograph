@@ -84,7 +84,7 @@ def test_api_proof_precedes_work_and_completed_chat_replay_needs_no_new_proof(da
     with Session(engine) as db,db.begin():knowledge.prepare_samples(db,NOW)
     class Counted(assistant.FakeAssistant):
         count=0
-        def interpret(self,*args):self.count+=1;return super().interpret(*args)
+        def interpret(self,*args):type(self).count+=1;return super().interpret(*args)
     provider=Counted();config=TurnstileConfig('public-site','private-secret-marker','127.0.0.1')
     def siteverify(request):
         assert engine.pool.checkedout()==0
@@ -120,8 +120,8 @@ def test_api_proof_precedes_work_and_completed_chat_replay_needs_no_new_proof(da
         replay=command(client,headers,state,{'text':'Hello'},'/v1/chat',key,method='post')
         assert replay.status_code==200 and replay.json()['replayed'] and len(calls)==count and provider.count==1
         assert verifier.verify('chat-proof','assistant',key) is False
-        bad_replace=command(client,headers,accepted.json()['state'],{'kind':'text','data':'Tm90IGEgcGFpZCB1cGxvYWQu'},
-            '/v1/documents/preparation/replace',method='post')
-        assert bad_replace.status_code==403
-        assert client.get('/v1/session',headers=headers).json()['replacements_left']==3
+        bad_upload=command(client,headers,accepted.json()['state'],
+            {'kind':'text','filename':'Guest.txt','data':'Tm90IGEgcGFpZCB1cGxvYWQu'},'/v1/documents',method='post')
+        assert bad_upload.status_code==403
+        assert client.get('/v1/session',headers=headers).json()['upload_attempts_left']==8
     finally:client.close();verifier.close()

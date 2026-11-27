@@ -177,34 +177,37 @@ try {
   checked('durableRefresh',calendarFingerprint(first.state.calendar)===confirmedCalendar&&
     first.state.requests.find(row=>row.id===pending.id)?.booking?.id===booking.id);
 
-  stage='replacement';
-  const replacement=Buffer.from('Pet preparation — fictional Juniper Cleaning guide\nBefore the clean, all pets must stay with a trusted neighbour outside the home. Keep every pet outside the home until the cleaning is complete.\n','utf8');
-  const replaced=await command(first,'documents/preparation/replace',{kind:'text',data:replacement.toString('base64')});
-  const privateDocument=first.state.documents.find(document=>document.slot==='preparation');
-  checked('privateReplacementReady',replaced.document_notice?.ready===true&&privateDocument?.private===true&&
-    privateDocument.media_type==='text/plain'&&uuid.test(privateDocument.id)&&privateDocument.id!==originalPreparation.id&&
-    first.state.replacements_left===initial.replacements_left-1);
+  stage='upload';
+  const addition=Buffer.from('Basement parking: park by the turquoise pillar. Use only the marked basement parking spaces next to the turquoise pillar.\n','utf8');
+  const uploaded=await command(first,'documents',{kind:'text',filename:'Guest Parking.txt',data:addition.toString('base64')});
+  const privateDocument=first.state.documents.find(document=>document.private);
+  checked('privateUploadReady',uploaded.document_notice?.ready===true&&privateDocument?.title==='Guest Parking'&&
+    privateDocument.media_type==='text/plain'&&uuid.test(privateDocument.id)&&first.state.documents.length===7&&
+    first.state.uploads_left===initial.uploads_left-1&&initial.documents.every(document=>
+      first.state.documents.some(ready=>ready.id===document.id)));
   const privateSource=await request(first,`/api/demo/documents/${privateDocument.id}/source`,{max:32_000});
   checked('actualPrivateText',privateSource.response.headers.get('content-type')?.includes('text/plain')&&
-    privateSource.bytes.equals(replacement));
-  stage='replacement-answer';
-  await command(first,'chat',{text:petQuestion});
-  const changedClaim=first.state.messages.at(-1).claims.find(claim=>claim.version_id===privateDocument.id&&
-    claim.page===1&&claim.excerpt.includes('trusted neighbour outside the home'));
+    privateSource.bytes.equals(addition));
+  stage='uploaded-answer';
+  await command(first,'chat',{text:'Basement parking?'});
+  const uploadedClaim=first.state.messages.at(-1).claims.find(claim=>claim.version_id===privateDocument.id&&
+    claim.page===1&&claim.excerpt.includes('turquoise pillar'));
   const privateDetail=await json(first,`/api/demo/documents/${privateDocument.id}`);
-  checked('replacementChangesGroundedAnswer',changedClaim&&privateDetail.passages.some(item=>
-    item.id===changedClaim.passage_id&&item.page===changedClaim.page&&item.content.includes(changedClaim.excerpt))&&
-    !first.state.messages.at(-1).claims.some(claim=>claim.version_id===originalPreparation.id)&&
+  checked('uploadedDocumentGroundsAnswer',uploadedClaim&&privateDetail.passages.some(item=>
+    item.id===uploadedClaim.passage_id&&item.page===uploadedClaim.page&&item.content.includes(uploadedClaim.excerpt))&&
     first.state.requests.find(row=>row.id===pending.id)?.booking?.id===booking.id&&
     calendarFingerprint(first.state.calendar)===confirmedCalendar);
+  await command(first,'chat',{text:petQuestion});
+  checked('originalStillGroundsAnswer',first.state.messages.at(-1).claims.some(claim=>
+    claim.version_id===originalPreparation.id&&claim.excerpt.includes('separate safe room')));
   stage='source-isolation';
-  const retired=await json(first,`/api/demo/documents/${originalPreparation.id}/source`,{status:404});
+  const originalAfter=await request(first,`/api/demo/documents/${originalPreparation.id}/source`,{max:2_097_152});
   const other=guest();
   state(other,await json(other,'/api/demo/session',{method:'POST',body:{timezone:'Africa/Cairo'}}));
   assert(other.state.workspace_id!==first.state.workspace_id&&other.cookies.get('choreograph_guest')!==first.cookies.get('choreograph_guest'));
   const denied=await json(other,`/api/demo/documents/${privateDocument.id}/source`,{status:404});
   const deniedDetail=await json(other,`/api/demo/documents/${privateDocument.id}`,{status:404});
-  checked('manifestAndGuestIsolation',retired.code==='SOURCE_UNAVAILABLE'&&denied.code==='SOURCE_UNAVAILABLE'&&
+  checked('manifestAndGuestIsolation',originalAfter.bytes.equals(source.bytes)&&denied.code==='SOURCE_UNAVAILABLE'&&
     deniedDetail.code==='SOURCE_UNAVAILABLE'&&!other.state.documents.some(document=>document.id===privateDocument.id));
 
   stage='calendar-clear';

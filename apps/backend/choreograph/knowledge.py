@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -16,12 +17,21 @@ from llama_index.core.node_parser import TokenTextSplitter
 from llama_index.core.retrievers import BaseRetriever
 from llama_index.core.schema import NodeWithScore, QueryBundle, TextNode
 from pydantic import PrivateAttr
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import defer
 
+from . import guest_pdf_files
 from .ai_admission import FAKE_SPEC, EmbeddingSpec, ProviderResult, SafeUsage
 from .errors import DomainError
-from .models import Chunk, DocumentVersion, EmbeddingProfile, Manifest
+from .models import (
+    CANONICAL_DOCUMENT_SLOTS,
+    MAX_DOCUMENT_INGESTION_ATTEMPTS,
+    Chunk,
+    DocumentVersion,
+    EmbeddingProfile,
+    Manifest,
+)
+from .parse_document import MAX_PDF_BYTES, MAX_TEXT_FILE_BYTES
 from .persistence import (
     Session,
     is_object,
@@ -31,10 +41,14 @@ from .persistence import (
     repo_value,
     repo_values,
     try_advisory,
+    workspace_lock,
 )
 
 PACK=Path(__file__).resolve().parents[3]/'assets'/'knowledge'
-SLOTS=('service','preparation','access','changes','safety','questions')
+SLOTS = CANONICAL_DOCUMENT_SLOTS
+MAX_UPLOADS = 4
+MAX_UPLOAD_ATTEMPTS = MAX_DOCUMENT_INGESTION_ATTEMPTS
+UPLOAD_SLOT = re.compile(r'guest-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 STOP=set(['a', 'an', 'the', 'and', 'or', 'of', 'in', 'on', 'to', 'for', 'is', 'are', 'do', 'does', 'i', 'my', 'we', 'you', 'your', 'me', 'can', 'with', 'it', 'this', 'that', 'what', 'how', 'about', 'have', 'be', 'at', 'as', 'our', 'will', 'when'])
 SYNONYMS={'cats':'pet','cat':'pet','dogs':'pet','dog':'pet','pets':'pet','vacuuming':'vacuum','vacuumed':'vacuum',
           'carpets':'carpet','rugs':'carpet','shampooing':'shampoo','products':'product','supplies':'product',
@@ -46,6 +60,25 @@ SYNONYMS.update({'brings':'bring','services':'service','cancellation':'cancel','
 
 def terms(text):
     return [SYNONYMS.get(token,token) for token in re.findall(r'[a-z]{2,}',text.lower()) if token not in STOP]
+
+
+def upload_title(filename, kind):
+    if (not isinstance(filename, str) or not 1 <= len(filename) <= 255 or '/' in filename or '\\' in filename or
+            any(unicodedata.category(char).startswith('C') for char in filename)):
+        raise DomainError('DOCUMENT_NAME', 'Choose a document with a valid file name.', 422)
+    stem, _, extension = filename.strip().rpartition('.')
+    extensions = {'pdf': {'pdf'}, 'text': {'txt', 'md'}}
+    if extension.casefold() not in extensions.get(kind, ()):
+        raise DomainError('DOCUMENT_FORMAT', 'Choose a PDF, TXT or Markdown file that matches its extension.', 422)
+    title = ' '.join(unicodedata.normalize('NFC', stem).split())
+    if not 1 <= len(title) <= 120 or not title.strip('.'):
+        raise DomainError('DOCUMENT_NAME', 'Choose a document with a valid name up to 120 characters.', 422)
+    return title
+
+
+def _canonical_title(filename):
+    words = Path(filename).stem.replace('-', ' ').split()
+    return ' '.join(word if index and word == 'and' else word.capitalize() for index, word in enumerate(words))
 
 
 class FakeEmbedding(BaseEmbedding):
@@ -189,8 +222,9 @@ class ParsedVersion:
 
 
 def parse(data:bytes,kind:str):
-    if not data or len(data)>2_097_152:
-        raise DomainError('DOCUMENT_TOO_LARGE','Choose a file smaller than 2 MiB.',422)
+    limit=MAX_PDF_BYTES if kind=='pdf' else MAX_TEXT_FILE_BYTES
+    if not data or len(data)>limit:
+        raise DomainError('DOCUMENT_TOO_LARGE',f'Choose a file up to {limit//(1024*1024)} MiB.',422)
     try:
         result=subprocess.run([sys.executable,'-B','-I',str(Path(__file__).with_name('parse_document.py')),kind],
                               input=data,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=5,check=False,
@@ -203,10 +237,11 @@ def parse(data:bytes,kind:str):
 
 
 def parse_version(data,kind,slot,title,version,now,*,owner=None,generation=1,spec=FAKE_SPEC,tokenizer=None):
-    if slot not in SLOTS:raise DomainError('DOCUMENT_SLOT','Choose a document to replace.',422)
+    if slot not in SLOTS and (owner is None or not UPLOAD_SLOT.fullmatch(slot)):
+        raise DomainError('DOCUMENT_SLOT','This document could not be attached to the demo.',422)
     if spec.provider=='fake' and spec!=FAKE_SPEC:
-        raise DomainError('KNOWLEDGE_PROFILE_RESET','Start a new demo to replace this legacy document.',409)
-    if spec.provider=='openai' and (spec.chunker!='llama-token-section-v4' or not hasattr(tokenizer,'encode')):
+        raise DomainError('KNOWLEDGE_PROFILE_RESET','Start a new demo to upload a document.',409)
+    if spec.provider!='fake' and (spec.chunker!='llama-token-section-v4' or not hasattr(tokenizer,'encode')):
         raise DomainError('LIVE_NOT_CONFIGURED','The document tokenizer is not configured.',503)
     pages=parse(data,kind)
     if kind=='pdf':
@@ -222,7 +257,7 @@ def parse_version(data,kind,slot,title,version,now,*,owner=None,generation=1,spe
                     if body not in pages[index]['text']:raise DomainError('SOURCE_MAPPING','The sample source mapping needs review.',503)
                     sections.append({'page':index+1,'section':heading,'text':body})
             pages=sections
-    encode=tokenizer.encode if spec.provider=='openai' else lambda value:value.split()
+    encode=tokenizer.encode if spec.provider!='fake' else lambda value:value.split()
     splitter=TokenTextSplitter(chunk_size=220,chunk_overlap=20,tokenizer=encode,include_metadata=False)
     chunks=[]
     for page in pages:
@@ -270,7 +305,8 @@ def prepare_samples(db,now):
         if hashlib.sha256(data).hexdigest()!=item['sha256']:raise ValueError('SAMPLE_HASH_MISMATCH')
         existing=repo_value(db, DocumentVersion, 'id', filters={'slot': item['slot'], 'sha256': item['sha256'], 'embedding_profile_id': FAKE_SPEC.profile_id}, predicate=lambda candidate: candidate.owner_id is None)
         if existing:continue
-        row,chunks=build_version(data,'pdf' if item['file'].endswith('.pdf') else 'text',item['slot'],item['title'],item['version'],now)
+        row,chunks=build_version(data,'pdf' if item['file'].endswith('.pdf') else 'text',item['slot'],
+                                 _canonical_title(item['file']),item['version'],now)
         db.add(row)
         db.flush();db.add_all(chunks)
     db.flush()
@@ -287,7 +323,7 @@ def prepare_pack(engine,now,*,spec,embedder,tokenizer=None):
             if hashlib.sha256(data).hexdigest()!=item['sha256']:raise ValueError('SAMPLE_HASH_MISMATCH')
             if repo_value(db, DocumentVersion, 'id', filters={'slot': item['slot'], 'sha256': item['sha256'], 'embedding_profile_id': spec.profile_id}, predicate=lambda candidate: candidate.owner_id is None):continue
             parsed.append(parse_version(data,'pdf' if item['file'].endswith('.pdf') else 'text',item['slot'],
-                item['title'],item['version'],now,spec=spec,tokenizer=tokenizer))
+                _canonical_title(item['file']),item['version'],now,spec=spec,tokenizer=tokenizer))
     for item in parsed:
         row,chunks=embed_version(item,embedder)
         with Session(engine) as db,db.begin():
@@ -298,13 +334,78 @@ def prepare_pack(engine,now,*,spec,embedder,tokenizer=None):
 
 
 def attach_samples(db,workspace):
-    if not is_object(db):return _sql_attach_samples(db,workspace)
-    existing=set(repo_values(db, Manifest, 'slot', filters={'workspace_id': workspace.id}))
+    existing = _sample_links(db, workspace)
+    if any(owner == workspace.id for _, owner in existing.values()):
+        _lock_document_workspace(db, workspace)
+        existing = _sample_links(db, workspace)
     for slot in SLOTS:
-        if slot in existing:continue
-        version_id=repo_value(db, DocumentVersion, 'id', filters={'slot': slot, 'state': 'ready', 'embedding_profile_id': workspace.embedding_profile_id}, predicate=lambda candidate: candidate.owner_id is None, order=lambda candidate: (repo_desc(candidate.created_at),), limit=1)
-        if version_id:db.add(Manifest(workspace_id=workspace.id,slot=slot,version_id=version_id))
+        link, owner = existing.get(slot, (None, None))
+        if link is not None and owner != workspace.id:
+            continue
+        version_id = _sample_version(db, workspace, slot)
+        if version_id is None:
+            continue
+        if link is None:
+            db.add(Manifest(workspace_id=workspace.id,slot=slot,version_id=version_id))
+            continue
+        previous = db.get(DocumentVersion, link.version_id, options=(defer(DocumentVersion.source, raiseload=True),))
+        # The canonical and private entries change atomically. The private version
+        # ID, source object key, embedding chunks and old citations keep working.
+        link.version_id = version_id
+        db.flush()
+        previous.slot = f'guest-{previous.id}'
+        db.flush()
+        db.add(Manifest(workspace_id=workspace.id,slot=previous.slot,version_id=previous.id))
     db.flush()
+
+
+def _sample_links(db, workspace):
+    if is_object(db):
+        links = [link for link in repo_rows(db, Manifest, filters={'workspace_id': workspace.id}) if link.slot in SLOTS]
+        return {link.slot: (link, db.get(DocumentVersion, link.version_id).owner_id) for link in links}
+    # A direct SQL caller can have cached the previous manifest before acquiring
+    # the workspace lock. Read the now-authoritative links again after waiting.
+    links = list(db.scalars(select(Manifest).where(Manifest.workspace_id==workspace.id, Manifest.slot.in_(SLOTS))
+                           .execution_options(populate_existing=True)))
+    if not links:
+        return {}
+    owners = dict(db.execute(select(DocumentVersion.id, DocumentVersion.owner_id)
+                             .where(DocumentVersion.id.in_(link.version_id for link in links))).tuples().all())
+    return {link.slot: (link, owners[link.version_id]) for link in links}
+
+
+def _sample_version(db, workspace, slot):
+    exact = _sample_version_for_profiles(db, slot, {workspace.embedding_profile_id})
+    if exact is not None:
+        return exact
+    profile = db.get(EmbeddingProfile, workspace.embedding_profile_id)
+    if not profile or (profile.model, profile.provider, profile.dimensions) != ('legacy-mixed-fake64', 'fake', 64):
+        return None
+    compatible = set(repo_values(db, EmbeddingProfile, 'id', filters={'provider': 'fake', 'dimensions': 64}))
+    return _sample_version_for_profiles(db, slot, compatible)
+
+
+def _sample_version_for_profiles(db, slot, profile_ids):
+    if is_object(db):
+        filters = {'slot': slot, 'state': 'ready', 'owner_id': None}
+        if len(profile_ids) == 1:
+            filters['embedding_profile_id'] = next(iter(profile_ids))
+        return repo_value(db, DocumentVersion, 'id', filters=filters,
+            predicate=lambda candidate: candidate.embedding_profile_id in profile_ids,
+            order=lambda candidate: (candidate.embedding_profile_id != FAKE_SPEC.profile_id,
+                                     repo_desc(candidate.created_at), candidate.id))
+    return db.scalar(select(DocumentVersion.id).where(DocumentVersion.owner_id.is_(None), DocumentVersion.slot==slot,
+        DocumentVersion.state=='ready', DocumentVersion.embedding_profile_id.in_(profile_ids))
+        .order_by((DocumentVersion.embedding_profile_id==FAKE_SPEC.profile_id).desc(),
+                  DocumentVersion.created_at.desc(), DocumentVersion.id).limit(1))
+
+
+def _lock_document_workspace(db, workspace):
+    if is_object(db):
+        workspace_lock(db, workspace)
+    else:
+        db.refresh(workspace, ['active', 'expires_at', 'generation', 'revision', 'embedding_profile_id'],
+                   with_for_update=True)
 
 
 def authorized(db,workspace):
@@ -318,15 +419,33 @@ def authorized_slot(db,workspace,slot):
 
 
 def documents(db,workspace):
-    if not is_object(db):return _sql_documents(db,workspace)
+    rows = authorized(db, workspace) if is_object(db) else db.scalars(_sql_authorized(db, workspace).options(
+        defer(DocumentVersion.source, raiseload=True)))
+    ordered = sorted(rows, key=lambda row: (row.owner_id is not None, row.slot if row.owner_id is None else '',
+                                            row.created_at, row.id))
     return [{'id':r.id,'slot':r.slot,'title':r.title,'version':r.version,'pages':r.page_count,'media_type':r.media_type,
-             'private':r.owner_id is not None} for r in authorized(db,workspace)]
+             'private':r.owner_id is not None} for r in ordered]
 
 
-def source(db,workspace,version_id):
+def uploads_left(db, workspace):
+    if is_object(db):
+        count = sum(row.owner_id == workspace.id for row in authorized(db, workspace))
+    else:
+        count = db.scalar(_sql_authorized(db, workspace).with_only_columns(func.count(DocumentVersion.id))
+                          .where(DocumentVersion.owner_id==workspace.id))
+    return max(0, MAX_UPLOADS - count)
+
+
+def source(db,workspace,version_id,*,include_original=True):
     if not is_object(db):return _sql_source(db,workspace,version_id)
     row=next((row for row in authorized(db,workspace) if row.id==version_id),None)
     if not row:raise DomainError('SOURCE_UNAVAILABLE','This source is no longer available in this demo.',404)
+    if include_original and guest_pdf_files.external_pdf(row):
+        # Keep the object-session row a reference. Original delivery gets a
+        # detached copy so reading a PDF cannot put it back into shared state.
+        values={column.name:getattr(row,column.name) for column in row.__table__.columns}
+        values['source']=guest_pdf_files.original(db,row)
+        return DocumentVersion(**values)
     return row
 
 
@@ -377,6 +496,31 @@ def query_embedding(embedder,question):
     return validate_vector(embedder.get_query_embedding(question),embedder.spec)
 
 
+def publish_upload(db, workspace, parsed, built, expected_revision, now):
+    _lock_document_workspace(db, workspace)
+    if not workspace.active or workspace.expires_at <= now or workspace.generation != parsed.generation:
+        raise DomainError('SESSION_EXPIRED', 'This demo has ended.', 410)
+    if (workspace.revision != expected_revision or workspace.id != parsed.owner or
+            workspace.embedding_profile_id != parsed.spec.profile_id):
+        raise DomainError('STALE_REVISION', 'The demo or documents changed. Refresh before continuing.')
+    if uploads_left(db, workspace) == 0:
+        raise DomainError('DOCUMENT_LIMIT', 'This demo already has four uploaded documents.', 422)
+    row, chunks = built
+    if (not UPLOAD_SLOT.fullmatch(parsed.slot) or db.get(Manifest, (workspace.id, parsed.slot)) is not None or
+            row.owner_id != workspace.id or row.generation != workspace.generation or row.slot != parsed.slot or
+            row.embedding_profile_id != workspace.embedding_profile_id):
+        raise DomainError('DOCUMENT_CHANGED', 'The document changed. Refresh before continuing.')
+    if is_object(db) and parsed.kind == 'pdf':
+        guest_pdf_files.store(db, row, now)
+    db.add(row)
+    db.flush()
+    db.add_all(chunks)
+    db.flush()
+    db.add(Manifest(workspace_id=workspace.id, slot=parsed.slot, version_id=row.id))
+    db.flush()
+    return {'ready': True, 'code': 'DOCUMENT_READY', 'message': 'The document is ready.'}
+
+
 def publish_replacement(db,workspace,parsed,built,expected_version_id,expected_revision,now):
     if not workspace.active or workspace.expires_at<=now or workspace.generation!=parsed.generation:
         raise DomainError('SESSION_EXPIRED','This demo has ended.',410)
@@ -390,9 +534,12 @@ def publish_replacement(db,workspace,parsed,built,expected_version_id,expected_r
     if (row.owner_id!=workspace.id or row.generation!=workspace.generation or row.slot!=parsed.slot or
             row.embedding_profile_id!=workspace.embedding_profile_id):
         raise DomainError('DOCUMENT_CHANGED','The document changed. Refresh before continuing.')
+    if is_object(db) and parsed.kind=='pdf':guest_pdf_files.store(db,row,now)
     db.add(row);db.flush();db.add_all(chunks);db.flush()
     db.get(Manifest,(workspace.id,parsed.slot)).version_id=row.id;db.flush()
-    if current.owner_id==workspace.id:db.delete(current)
+    if current.owner_id==workspace.id:
+        if is_object(db):guest_pdf_files.retire(db,current,now)
+        db.delete(current)
     return {'ready':True,'code':'DOCUMENT_READY','message':'The new document is ready.'}
 
 
@@ -422,31 +569,17 @@ def replace(db,workspace,slot,data,kind,now):
     return notice
 
 
-def purge_private(db,workspace):
+def purge_private(db,workspace,now=None):
     remove(db, Manifest, filters={'workspace_id': workspace.id})
-    remove(db, DocumentVersion, filters={'owner_id': workspace.id})
+    for document in repo_rows(db,DocumentVersion,filters={'owner_id':workspace.id}):
+        if is_object(db):guest_pdf_files.retire(db,document,now or document.created_at)
+        db.delete(document)
 
 
 def _sql_authorized(db,workspace):
     return select(DocumentVersion).join(Manifest,Manifest.version_id==DocumentVersion.id).where(
         Manifest.workspace_id==workspace.id,DocumentVersion.state=='ready',
         or_(DocumentVersion.owner_id.is_(None),DocumentVersion.owner_id==workspace.id))
-
-
-def _sql_attach_samples(db,workspace):
-    existing=set(db.scalars(select(Manifest.slot).where(Manifest.workspace_id==workspace.id)))
-    for slot in SLOTS:
-        if slot in existing:continue
-        version_id=db.scalar(select(DocumentVersion.id).where(DocumentVersion.owner_id.is_(None),DocumentVersion.slot==slot,
-            DocumentVersion.state=='ready',DocumentVersion.embedding_profile_id==workspace.embedding_profile_id).order_by(DocumentVersion.created_at.desc()).limit(1))
-        if version_id:db.add(Manifest(workspace_id=workspace.id,slot=slot,version_id=version_id))
-    db.flush()
-
-
-def _sql_documents(db,workspace):
-    return [{'id':r.id,'slot':r.slot,'title':r.title,'version':r.version,'pages':r.page_count,'media_type':r.media_type,
-             'private':r.owner_id is not None} for r in db.scalars(_sql_authorized(db,workspace).options(
-                 defer(DocumentVersion.source,raiseload=True)).order_by(DocumentVersion.slot))]
 
 
 def _sql_source(db,workspace,version_id):
