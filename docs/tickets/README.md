@@ -16,7 +16,25 @@ Read the full selected ticket and precision references. Execute one eligible tic
 
 File allocations live inside each packet and do not authorize staging/commits. Commands in plans are requirements until actually created and verified. Record actual evidence in the ticket and queue. Missing funded/live/hosted prerequisites do not stop independent local work; local defects cannot be relabelled external.
 
-Fresh local ports: frontend **45860**, API **45861**, PostgreSQL **45862**. Selection checks found no conflicts or prior source references. Recheck before binding, use loopback and verified repo ownership, preserve development volumes and never stop/change a sibling.
+Local defaults are demo **`http://localhost:45860`**, Customer MCP **`http://localhost:45860/mcp`**, Business MCP **`http://localhost:45860/mcp/business`**, private API **`127.0.0.1:45861`**, optional PostgreSQL **45862**, and the direct development listener on **45863**. The MCP-aware launcher is `npm run dev:mcp`. Check ownership before binding and keep one Choreograph stack. [Local setup](../../README.md#local-mcp-demo)
+
+## MCP tickets
+
+Owner 7 December 2026 · Use the `MCP-` prefix for the Juniper connector. The Customer and fictional Business owner roles are verified locally through MCP-003E, including opt-in direct Customer bookings. MCP-002 owns local integration into the existing private API. MCP-004 owns deployment, hosted Codex and Claude acceptance, and promotion of `trychoreograph.com/mcp`. [File-level commit plan](COMMIT_PLAN.md#juniper-mcp-checkpoint-7-december-2026)
+
+| Ticket | Outcome | Dependencies | Status |
+| --- | --- | --- | --- |
+| [MCP-001](MCP-001-customer-tools.md) | Develop modular customer tools and verify tool contracts over local transports with a pinned Linux package | Existing catalogue, guides, and scheduling commands | Complete · Local |
+| [MCP-002](MCP-002-session-link-and-booking.md) | Implement OAuth, link the active guest workspace and verify reviewed booking through the existing private API | MCP-001 local tools and isolated workspace fixtures | Local API transport verified |
+| [MCP-003](MCP-003-discovery-and-onboarding.md) | Implement the landing section, Customer CTA/dialog and tour handoff, then verify the complete local journey and Linux release candidate | MCP-001–002 local checks and session contract | Complete · Local |
+| [MCP-003A](MCP-003A-landing-motion-demo.md) | Replace the two landing cards with a short, illustrated setup-to-booking sequence | MCP-003 landing entry and MCP-002 review flow | Complete · Local |
+| [MCP-003B](MCP-003B-business-owner-tools.md) | Add a separately authorized Juniper owner connector for dashboard metrics, requests, staff workload and reviewed appointment management | Verified customer MCP, MCP-003 setup and SBS-018 Business Overview | Complete · Local |
+| [MCP-003C](MCP-003C-security-and-token-abuse.md) | Harden both MCP roles, OAuth token handling, request bounds and browser-reviewed booking changes | MCP-003B local customer and Business tool verification | Complete · Local |
+| [MCP-003D](MCP-003D-local-journey-completion.md) | Verify both MCP journeys, support exact times, link saved bookings and connect both roles through the website | MCP-003C hardened local connectors | Complete · Local |
+| [MCP-003E](MCP-003E-direct-customer-booking.md) | Enable direct Customer bookings with explicit consent and verify both demo views | MCP-003D local booking flow | Complete · Local |
+| [MCP-004](MCP-004-hosted-launch.md) | Release `/mcp` through the existing frontend and private API, verify both real clients and launch self-service access | [Local API transport follow-up](MCP-002-session-link-and-booking.md#existing-api-transport-follow-up) and release authorization | Planned · Final release |
+
+## SBS tickets
 
 | Ticket | Outcome | Owning phase | Dependencies | Status |
 | --- | --- | --- | --- | --- |

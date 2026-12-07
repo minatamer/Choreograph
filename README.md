@@ -56,6 +56,27 @@ Setup creates ignored `apps/backend/.env.local` and `apps/frontend/.env.local` f
 
 To test real mode with your signed-in ChatGPT Codex CLI, set `AI_PROVIDER=codex`, `FAKE_MODE=false`, `PAID_DEMO_ENABLED=true`, and `DATABASE_ENABLED=false` in `apps/backend/.env.local` and restart normally. The launcher prepares the local guide index, and model responses use Codex subscription usage. Start a fresh demo after switching the provider so its documents use the selected index. Set `AI_PROVIDER=openai` to select the existing API-key mode. [Local Codex setup and scope](infra/README.md#local-codex-real-mode).
 
+### Local MCP demo
+
+From the repository root, install the pinned MCP dependency group into the existing virtual environment and start the MCP-enabled stack:
+
+```powershell
+.venv/Scripts/python.exe -m pip install -r apps/backend/requirements.mcp.lock.txt
+npm run dev:mcp
+```
+
+| Service | Default address |
+| --- | --- |
+| Demo and browser consent | [http://localhost:45860](http://localhost:45860) |
+| Customer MCP in the demo | `http://localhost:45860/mcp` |
+| Business MCP in the demo | `http://localhost:45860/mcp/business` |
+| Direct Customer MCP for development | `http://localhost:45863/mcp` |
+| Direct Business MCP for development | `http://localhost:45863/mcp/business` |
+| Private API used by the frontend and MCP | `http://127.0.0.1:45861` |
+| Optional PostgreSQL | Port `45862`, used only in database mode |
+
+Use `localhost` for the addresses people enter. The website routes Customer and Business MCP requests to the private API on port `45861`. The direct connections use the development listener on `45863`. Each URL has its own OAuth approval. Open **Connect agent** in Customer view or **Connect business agent** in Business view to copy the matching website URL. Choose **Allow booking directly from chat** during Customer authorization to let that connection book on request. Customer connections without that permission and Business booking changes use website confirmation. Start one stack with `npm run dev:mcp`. Use `npm run status` to check its ownership and `npm run stop` before restarting. The launcher loads the saved AI provider and fails if a required port is occupied. Public Claude testing uses the hosted HTTPS endpoint. [MCP tickets](docs/tickets/README.md#mcp-tickets)
+
 In **Business → Documents**, use **Upload document** to add up to four PDFs, TXT files or Markdown files. Chat can cite those files alongside the six preloaded Juniper guides. [Guest upload scope and evidence](docs/tickets/SBS-047-add-guest-documents.md).
 
 ## Verification and current scope

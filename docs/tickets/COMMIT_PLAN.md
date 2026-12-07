@@ -1328,3 +1328,174 @@ Records the four owning tickets, the manual browser result, and the release rece
 - `docs/tickets/SBS-047-add-guest-documents.md`
 - `infra/README.md`
 - `infra/release-object-evidence.json`
+
+## Juniper MCP checkpoint, 7 December 2026
+
+The owner authorized staging and local commits for the Juniper MCP work and the related demo UI changes. The groups below record the final local implementation. Transport and workspace files contain changes from several MCP tickets, including MCP-003B through MCP-003E. Each file has one owning commit.
+
+The Odoo research ticket, its receipt and its two additions in the ticket index belong to a separate change. The unused monochrome Codex and Claude logo drafts are also outside this snapshot.
+
+### 1. MCP-001 — Add Juniper customer search and scheduling logic
+
+Adds the catalogue, quote and availability helpers, offline guide search, and their focused tests.
+
+- `apps/backend/choreograph/mcp/__init__.py`
+- `apps/backend/choreograph/mcp/customer.py`
+- `apps/backend/choreograph/mcp/guides.py`
+- `apps/backend/tests/test_mcp_customer.py`
+- `apps/backend/tests/test_mcp_guides.py`
+
+### 2. MCP-002 — Integrate both MCP roles with the private API
+
+Adds OAuth, grant and ingress checks, business tools and consented direct booking. Includes the API transport, local launcher, packaging, generated contracts, and parity tests.
+
+- `.dockerignore`
+- `.github/workflows/ci.yml`
+- `apps/backend/choreograph/api.py`
+- `apps/backend/choreograph/contracts.py`
+- `apps/backend/choreograph/release.py`
+- `apps/backend/choreograph/server.py`
+- `apps/backend/choreograph/service.py`
+- `apps/backend/choreograph/mcp/__main__.py`
+- `apps/backend/choreograph/mcp/admission.py`
+- `apps/backend/choreograph/mcp/authority.py`
+- `apps/backend/choreograph/mcp/business_authority.py`
+- `apps/backend/choreograph/mcp/business_reads.py`
+- `apps/backend/choreograph/mcp/configuration.py`
+- `apps/backend/choreograph/mcp/customer_bookings.py`
+- `apps/backend/choreograph/mcp/gateway.py`
+- `apps/backend/choreograph/mcp/ingress.py`
+- `apps/backend/choreograph/mcp/mounted.py`
+- `apps/backend/choreograph/mcp/oauth.py`
+- `apps/backend/choreograph/mcp/server.py`
+- `apps/backend/choreograph/mcp/transport.py`
+- `apps/backend/requirements.mcp.lock.txt`
+- `apps/backend/tests/fixtures/business-mcp-dashboard.json`
+- `apps/backend/tests/test_mcp_authority.py`
+- `apps/backend/tests/test_mcp_business_journey.py`
+- `apps/backend/tests/test_mcp_business_reads.py`
+- `apps/backend/tests/test_mcp_customer_bookings.py`
+- `apps/backend/tests/test_mcp_ingress.py`
+- `apps/backend/tests/test_mcp_oauth.py`
+- `apps/backend/tests/test_mcp_relay_journey.py`
+- `apps/backend/tests/test_mcp_transport.py`
+- `apps/frontend/app/.well-known/oauth-authorization-server/route.ts`
+- `apps/frontend/app/.well-known/oauth-protected-resource/mcp/business/route.ts`
+- `apps/frontend/app/.well-known/oauth-protected-resource/mcp/route.ts`
+- `apps/frontend/app/api/mcp/oauth/token/route.ts`
+- `apps/frontend/app/mcp/business/route.ts`
+- `apps/frontend/app/mcp/route.ts`
+- `apps/frontend/lib/bridge.ts`
+- `apps/frontend/lib/generated/api.d.ts`
+- `apps/frontend/lib/generated/openapi.json`
+- `apps/frontend/lib/mcp-oauth.ts`
+- `apps/frontend/lib/mcp-relay.ts`
+- `apps/frontend/lib/private-api.ts`
+- `apps/frontend/lib/turnstile.ts`
+- `apps/frontend/next.config.ts`
+- `config/local-services.json`
+- `infra/Dockerfile.backend`
+- `infra/Dockerfile.mcp`
+- `package.json`
+- `scripts/bridge.test.mjs`
+- `scripts/business-overview.test.mjs`
+- `scripts/export_openapi.py`
+- `scripts/local.mjs`
+- `scripts/mcp-oauth.test.mjs`
+- `scripts/mcp-relay.test.mjs`
+- `scripts/private-api.test.mjs`
+
+### 3. MCP-003A — Show the agent booking journey on the landing page
+
+Adds the landing walkthrough and Juniper explanation, plus the shared header, CTA arrows and glass styles the demo reuses.
+
+- `apps/frontend/app/globals.css`
+- `apps/frontend/app/landing-hero.css`
+- `apps/frontend/app/landing-sections.css`
+- `apps/frontend/app/layout.tsx`
+- `apps/frontend/app/materials.css`
+- `apps/frontend/app/page.tsx`
+- `apps/frontend/components/business-statistics.tsx`
+- `apps/frontend/components/landing-juniper-info.tsx`
+- `apps/frontend/components/landing-motion.tsx`
+- `apps/frontend/components/mcp-landing-demo.module.css`
+- `apps/frontend/components/mcp-landing-demo.tsx`
+- `apps/frontend/components/ui.tsx`
+- `apps/frontend/lib/mcp-landing-timeline.ts`
+- `scripts/mcp-landing-timeline.test.mjs`
+
+### 4. SBS-016 — Polish demo document paging and scroll controls
+
+Uses the shared header and controls in demo entry, animates document paging, and applies the glass scrollbar to the shared reading and scheduling surfaces.
+
+- `apps/frontend/app/demo/activity-chart.css`
+- `apps/frontend/app/demo/availability.css`
+- `apps/frontend/app/demo/calendar-details.css`
+- `apps/frontend/app/demo/expanding-dialog.css`
+- `apps/frontend/app/demo/welcome.css`
+- `apps/frontend/app/demo/workspace.css`
+- `apps/frontend/components/business-sidebar.tsx`
+- `apps/frontend/components/conversation-library.tsx`
+- `apps/frontend/components/entry-client.tsx`
+- `apps/frontend/components/expanding-dialog.tsx`
+- `apps/frontend/components/guide-papers.tsx`
+- `apps/frontend/components/source-reader.tsx`
+- `apps/frontend/components/verification-provider.tsx`
+- `apps/frontend/components/week-calendar.tsx`
+- `scripts/availability-window.test.mjs`
+
+### 5. MCP-003E — Connect both demo views and show booked appointments
+
+Adds the Customer and Business setup, opt-in consent screen, in-place booking receipts and status, booking links, tour handoff, and the branded workspace startup.
+
+- `apps/frontend/app/demo/customer-chat.css`
+- `apps/frontend/app/demo/workspace-shell.css`
+- `apps/frontend/app/demo/mcp/authorize/mcp-consent.module.css`
+- `apps/frontend/app/demo/mcp/authorize/mcp-consent.tsx`
+- `apps/frontend/app/demo/mcp/authorize/page.tsx`
+- `apps/frontend/components/business-review.tsx`
+- `apps/frontend/components/calendar-event-dialog.tsx`
+- `apps/frontend/components/chat-workspace.tsx`
+- `apps/frontend/components/confirmation-dialog.tsx`
+- `apps/frontend/components/mcp-business-activity.module.css`
+- `apps/frontend/components/mcp-business-activity.tsx`
+- `apps/frontend/components/mcp-connection-dialog.tsx`
+- `apps/frontend/components/mcp-connection.module.css`
+- `apps/frontend/components/mcp-copy.tsx`
+- `apps/frontend/components/mcp-customer-activity.tsx`
+- `apps/frontend/components/staff-calendar.tsx`
+- `apps/frontend/components/use-guest.ts`
+- `apps/frontend/components/workspace-client.tsx`
+- `apps/frontend/components/workspace-controls.tsx`
+- `apps/frontend/components/workspace-startup.module.css`
+- `apps/frontend/components/workspace-startup.tsx`
+- `apps/frontend/components/workspace-tour.tsx`
+- `apps/frontend/lib/workspace-navigation.ts`
+- `apps/frontend/public/brand/claude-color.svg`
+- `apps/frontend/public/brand/codex-color.svg`
+- `docs/tickets/SBS-016-guided-workspace.md`
+- `scripts/chat-review-flow.test.mjs`
+- `scripts/confirmation-reset.test.mjs`
+- `scripts/reservation-shortcut.test.mjs`
+- `scripts/verification-session.test.mjs`
+- `scripts/workspace-navigation.test.mjs`
+
+### 6. MCP-004 — Record local acceptance and the hosted launch plan
+
+Records the tested local behavior, per-ticket implementation notes and the existing-service launch plan. The ticket index includes the MCP changes.
+
+- `AGENTS.md`
+- `README.md`
+- `docs/tickets/COMMIT_PLAN.md`
+- `docs/tickets/README.md`
+- `docs/tickets/MCP-001-customer-tools.md`
+- `docs/tickets/MCP-002-session-link-and-booking.md`
+- `docs/tickets/MCP-003-discovery-and-onboarding.md`
+- `docs/tickets/MCP-003A-landing-motion-demo.md`
+- `docs/tickets/MCP-003B-business-owner-tools.md`
+- `docs/tickets/MCP-003C-security-and-token-abuse.md`
+- `docs/tickets/MCP-003D-local-journey-completion.md`
+- `docs/tickets/MCP-003E-direct-customer-booking.md`
+- `docs/tickets/MCP-004-hosted-launch.md`
+
+The MCP acceptance run passed 149 backend checks, including the local website relay. Before staging, the full Node suite, frontend typecheck, MCP lint and generated contract comparison passed. The live booking and matching Customer and Business records were also verified using the owner's local connector.

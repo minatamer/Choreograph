@@ -1,0 +1,17 @@
+# MCP-003E — Book a Juniper appointment directly from MCP
+
+Complete locally · 7 December 2026 · Follows [MCP-003D](MCP-003D-local-journey-completion.md). [MCP-004](MCP-004-hosted-launch.md) owns hosting and launch.
+
+## Scope and acceptance
+
+1. **Offer direct booking during Customer authorization.** Make it an explicit choice. Approving it authorizes the connected agent to save fictional Juniper appointments in this guest workspace. The existing OAuth role and exact endpoint binding still apply. An existing grant or a grant approved without the choice keeps the website review flow. Business credentials cannot take this Customer action.
+2. **Book from a real offer.** When the visitor asks to book, the agent calls `book_appointment` with the offer from `find_appointments`. The server checks the grant, offer, current quote and availability and saves through the shared booking command. Return a confirmed receipt only after a successful commit. Retrying the same offer returns the original receipt. Revoke the grant or reset the demo to end its authority. Existing CRM consent governs any demo export.
+3. **Update both open views.** With Customer and Business Calendar open on the same workspace, call the exact-time search and direct booking through the local website MCP path. Observe the same booking and receipt across MCP, Customer and Business, without a website booking confirmation. Reopen the booking from its management link and check persistence.
+4. **Retest existing boundaries.** Exercise requests denied on grants without the permission, invalid, expired and stale offers, a retry, another workspace or role and the existing browser-reviewed path. Record the Codex and browser evidence separately from SDK and isolated backend checks.
+
+Keep the single local stack and the existing API service. Existing connections must authorize again to gain the new permission. The agent receives an expiring bearer grant for the chosen workspace and never receives the browser session cookie.
+
+## Verification on 7 December 2026
+
+- **Browser and native Codex.** Approved **Allow booking directly from chat** in the actual Customer consent page in the Codex in-app browser with a disposable guest. The OAuth exchange created one booking-enabled grant. With Customer and Business Calendar already open, native Codex App Server called `find_appointments` and `book_appointment` through the website's MCP relay. It confirmed a USD 100 regular three-bedroom demo clean for Wednesday, 9 December, 15:00–17:30 UTC+02:00. Both open views updated without reloading and agreed on the same reservation. The management link returned by MCP reopened and focused the saved receipt. The fixture recorded no browser booking or review write during the booking. The native client used the fixture's newly exchanged bearer and a process-only connector.
+- **Automated evidence.** 149 Python checks passed with the isolated website relay enabled. They exercised both permission paths, strict browser consent and exchange, cross-resource denial, revoked and stale inputs, retry and concurrent booking, occupied-slot rollback and the Customer and Business projections. 66 frontend checks, TypeScript, Ruff and Git whitespace validation passed. The usual local stack restarted in its saved Codex mode on `http://localhost:45860`. [OAuth tests](../../apps/backend/tests/test_mcp_oauth.py) · [Booking authority tests](../../apps/backend/tests/test_mcp_authority.py) · [Website relay journey](../../apps/backend/tests/test_mcp_relay_journey.py)
