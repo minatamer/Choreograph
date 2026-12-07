@@ -54,7 +54,7 @@ const findings=[
 
 export function BusinessStatistics(){
   return <section className="business-evidence" aria-labelledby="business-evidence-title">
-    <ScrollReveal className="business-evidence-intro">
+    <ScrollReveal className="landing-section-intro">
       <span className="eyebrow blue-text">Why it matters</span>
       <h2 id="business-evidence-title">Make the first reply count.</h2>
       <p>Customers want a quick answer and an easy way to book. Give your team room to deliver both.</p>
