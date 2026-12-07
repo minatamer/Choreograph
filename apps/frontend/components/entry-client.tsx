@@ -1,6 +1,6 @@
 'use client';
 import {useDemoGuest} from './demo-guest';
-import {AppHeader,Badge,Button,Arrow} from './ui';
+import {ActionArrow,AppHeader,Badge,Button} from './ui';
 import {CRMControls} from './crm-controls';
 import {useCallback,useEffect,useRef,useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
@@ -35,7 +35,7 @@ export function EntryClient({resumeSetup=false}:{resumeSetup?:boolean}){
      <form className="entry-continue" onSubmit={event=>{event.preventDefault();start();}}>
      {error&&<EntryFeedback title="Couldn’t start the demo" message={error.message}/>}
      {needsZone&&<label className="demo-timezone">Choose your timezone<input value={zone} onChange={event=>setZone(event.target.value)} placeholder="UTC" disabled={pending} required/></label>}
-     <Button busy={pending}>Continue<Arrow/></Button><small>No signup needed.</small>
+     <Button busy={pending}>Continue<ActionArrow/></Button><small>No signup needed.</small>
      </form>
     </motion.article>
    </div>

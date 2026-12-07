@@ -91,7 +91,7 @@ test('future preferences and rescheduling use the same upcoming window and retai
  const previous=find(h.tree(),node=>node.props?.['aria-label']==='Previous seven days');
  assert.equal(previous.props.disabled,false);previous.props.onClick();h.render();await h.settle();
  assert.equal(h.requests.at(-1),'requests/booking/availability?start=2026-10-25');
- const options=find(h.tree(),node=>node.props?.className==='time-options');
+ const options=find(h.tree(),node=>node.props?.className?.split(' ').includes('time-options'));
  assert.ok(options);options.props.children[0].props.onClick();assert.equal(h.selected.length,1);h.cleanup();
 });
 

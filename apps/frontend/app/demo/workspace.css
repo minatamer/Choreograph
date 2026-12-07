@@ -1,5 +1,5 @@
 /* Demo-only composition. Glass controls have a clear, uncoloured face. */
-.app-header.glass{background:transparent}.workspace-page .button.secondary,.entry-page .button.secondary,.sample-guide-preview .button.secondary{background:transparent}
+.workspace-page .button.secondary,.entry-page .button.secondary,.sample-guide-preview .button.secondary{background:transparent}
 .entry-page .entry-intro{max-width:800px;line-height:1.7}.crm-exit-note{line-height:1.7;color:#63758c}
 .workspace-page.customer-page{padding:30px 24px 16px;max-width:1320px;margin-inline:auto}.customer-conversation.chat-layout{display:block;max-width:920px;margin-inline:auto}.customer-conversation.chat-layout.source-open{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,42%);max-width:1280px;gap:30px}
 .conversation-intro{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 0 20px;gap:16px}.conversation-intro>.assistant-orb{width:48px;height:48px;background:transparent;box-shadow:0 3px 12px #35496715,var(--material-rim)}.conversation-intro .brand-mark{width:26px;height:26px}.conversation-intro h1{font-size:clamp(28px,3.2vw,40px);line-height:1.18;letter-spacing:-.045em;margin:10px 0}.conversation-intro p{font-size:15px;line-height:1.6;color:#63758c}

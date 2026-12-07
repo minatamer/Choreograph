@@ -37,6 +37,6 @@ export function ExpandingDialog({layoutId,className,children,onClose,opener,fall
  },[opener,fallbackFocus]);
  return createPortal(<motion.div layoutRoot className="expanding-dialog-layer">
   <motion.div className="expanding-dialog-backdrop" aria-hidden="true" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:.24}} onClick={onClose}/>
-  <motion.section layoutId={layoutId} layoutDependency={layoutRevision} className={`expanding-dialog ${className}`} style={{borderRadius:28}} transition={cardSpring} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-label={label} tabIndex={-1} ref={panel}>{children}</motion.section>
+  <motion.section layoutId={layoutId} layoutDependency={layoutRevision} className={`expanding-dialog glass-scrollbar ${className}`} style={{borderRadius:28}} transition={cardSpring} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-label={label} tabIndex={-1} ref={panel}>{children}</motion.section>
  </motion.div>,document.body);
 }

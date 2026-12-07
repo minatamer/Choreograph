@@ -7,7 +7,7 @@ import {SourceThumbnail} from './source-thumbnail';
 import Image from 'next/image';
 import samples from '@/lib/sample-guides.json';
 import type {KnowledgeDocument} from '@/lib/api';
-import {Button,Mark} from './ui';
+import {ActionArrow,Button,Mark} from './ui';
 
 export function GuidePaper({slot,current=true}:{slot:string;current?:boolean}){
  const source=current?samples.find(row=>row.slot===slot):undefined;
@@ -17,14 +17,50 @@ export function GuidePaper({slot,current=true}:{slot:string;current?:boolean}){
 
 export function SampleGuideIntro(){
  const [selected,setSelected]=useState<string|null>(null),[page,setPage]=useState(0),[perPage,setPerPage]=useState(3);
+ const [direction,setDirection]=useState<'next'|'previous'|null>(null);
  const group=useId(),opener=useRef<HTMLElement|null>(null),carousel=useRef<HTMLDivElement>(null);
- useEffect(()=>{const node=carousel.current;if(!node)return;const size=()=>setPerPage(node.clientWidth>=800?5:node.clientWidth>=620?4:node.clientWidth>=390?3:2);size();const observer=new ResizeObserver(size);observer.observe(node);return()=>observer.disconnect();},[]);
+ useEffect(()=>{
+  const node=carousel.current;
+  if(!node)return;
+  const size=()=>{
+   const columns=node.clientWidth>=800?5:node.clientWidth>=620?4:node.clientWidth>=390?3:2;
+   if(columns===perPage)return;
+   setDirection(null);
+   setPerPage(columns);
+   setPage(current=>Math.min(current,Math.ceil(samples.length/columns)-1));
+  };
+  size();
+  const observer=new ResizeObserver(size);
+  observer.observe(node);
+  return()=>observer.disconnect();
+ },[perPage]);
  useEffect(()=>{const index=samples.findIndex(source=>source.slot===selected);setPage(previous=>index>=0?Math.floor(index/perPage):Math.min(previous,Math.ceil(samples.length/perPage)-1));},[perPage,selected]);
  const first=page*perPage;
+ const last=Math.min(first+perPage,samples.length);
+ function turnPage(step:-1|1){
+  setDirection(step===1?'next':'previous');
+  setPage(value=>value+step);
+ }
  return <LayoutGroup id={group}><div className="intro-guide-story">
   <strong>Juniper’s documents are already here.</strong><p>Open a document to see what the assistant uses.</p>
-  <div ref={carousel} className="intro-guide-carousel" role="region" aria-label="Juniper’s six preloaded documents" aria-roledescription="carousel" style={{gridTemplateColumns:`repeat(${perPage},minmax(0,1fr))`}}>{samples.map((source,index)=><motion.button hidden={index<first||index>=first+perPage} layoutId={source.slot} className="intro-guide-tile" whileHover={{y:-3}} whileTap={{scale:.98}} transition={cardSpring} style={{borderRadius:14}} type="button" key={source.slot} onClick={event=>{opener.current=event.currentTarget;setSelected(source.slot);}} aria-label={'Preview '+source.title} aria-haspopup="dialog" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}}><GuidePaper slot={source.slot}/><strong>{source.title}</strong><span className="intro-guide-action">Read document <span aria-hidden="true">↗</span></span></motion.button>)}</div>
-  <div className="intro-carousel-controls"><button type="button" className="glass-control" aria-label="Previous documents" disabled={!page} onClick={()=>setPage(value=>value-1)}>←</button><span aria-live="polite">{first+1}–{Math.min(first+perPage,samples.length)} of {samples.length} documents</span><button type="button" className="glass-control" aria-label="Next documents" disabled={first+perPage>=samples.length} onClick={()=>setPage(value=>value+1)}>→</button></div>
+  <div ref={carousel} className="intro-guide-carousel" data-page-direction={direction??undefined} role="region"
+   aria-label="Juniper’s six preloaded documents" aria-roledescription="carousel" style={{gridTemplateColumns:`repeat(${perPage},minmax(0,1fr))`}}>
+   {samples.map((source,index)=>{
+    const visible=index>=first&&index<last;
+    const stagger=direction==='previous'?last-1-index:index-first;
+    return <motion.button hidden={!visible} layoutId={source.slot} className="intro-guide-tile" whileHover={{y:-3}} whileTap={{scale:.98}}
+     transition={cardSpring} style={{borderRadius:14,animationDelay:direction&&visible?`${stagger*28}ms`:undefined}} type="button" key={source.slot}
+     onClick={event=>{opener.current=event.currentTarget;setSelected(source.slot);}}
+     aria-label={'Preview '+source.title} aria-haspopup="dialog" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}}>
+     <GuidePaper slot={source.slot}/><strong>{source.title}</strong><span className="intro-guide-action">Read document <span aria-hidden="true">↗</span></span>
+    </motion.button>;
+   })}
+  </div>
+  <div className="intro-carousel-controls">
+   <button type="button" aria-label="Previous documents" disabled={!page} onClick={()=>turnPage(-1)}><ActionArrow direction="left"/></button>
+   <span aria-live="polite">{first+1}–{last} of {samples.length} documents</span>
+   <button type="button" aria-label="Next documents" disabled={last===samples.length} onClick={()=>turnPage(1)}><ActionArrow/></button>
+  </div>
  </div><AnimatePresence>{selected&&<SampleGuidePreview key={selected} slot={selected} opener={opener.current} onClose={()=>setSelected(null)}/>}</AnimatePresence></LayoutGroup>;
 }
 

@@ -2,7 +2,7 @@
 .calendar-card .availability-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:4px}
 .calendar-card .availability-heading small{grid-column:1/-1;line-height:1.5;min-height:1.5em}
 .calendar-card .calendar-days{grid-template-columns:repeat(7,minmax(0,1fr))}
-.calendar-card.rolling-calendar .calendar-days{display:flex;gap:8px;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;scrollbar-width:thin;padding:2px 2px 8px}
+.calendar-card.rolling-calendar .calendar-days{display:flex;gap:8px;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;padding:2px 2px 8px}
 .calendar-card.rolling-calendar .calendar-day{flex:1 0 80px;min-width:80px;scroll-snap-align:start}
 .calendar-card .calendar-day{height:96px;min-height:96px;max-height:96px;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding:10px 4px}
 .calendar-card .calendar-day>span:first-child{width:auto}
@@ -21,7 +21,7 @@
 .calendar-card .day-options>div:first-child{min-height:24px;flex-wrap:wrap}
 .calendar-card .day-options>p{margin:0;line-height:1.6;animation:availability-reveal .18s ease both}
 .availability-reply-guide{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:0;animation:availability-reveal .18s ease both}.availability-reply-guide>p{margin:0;font-size:13px;line-height:1.5}.availability-reply-guide>small{font-size:11px;line-height:1.5;color:#63758c}.availability-reply-choices{display:flex;flex-wrap:wrap;gap:6px}.availability-reply-choices button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 12px;border:1px solid #b8cdeb85;border-radius:999px;background:transparent;box-shadow:var(--material-rim);font:inherit;font-size:12px;color:#285da5;cursor:pointer}.availability-reply-choices button:hover,.availability-reply-choices button:focus-visible{border-color:#72a5e7}.availability-reply-choices button:disabled{opacity:.5;cursor:progress}.availability-reply-choices button>span{font-size:10px}
-.calendar-card .time-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));align-content:start;gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;padding:2px 5px 4px 2px;animation:availability-reveal .18s ease both}
+.calendar-card .time-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));align-content:start;gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px 5px 4px 2px;animation:availability-reveal .18s ease both}
 .calendar-card .time-options button{min-width:0;min-height:44px;flex:none;padding:8px 10px}
 .customer-workspace .chat-review{animation:availability-reveal .2s ease both}
 @keyframes availability-reveal{from{opacity:.35}to{opacity:1}}

@@ -37,8 +37,20 @@
 .intro-guide-tile:hover,.intro-guide-tile:focus-visible{border-color:#72a5e7;box-shadow:inset 0 1px 1px #fff,0 8px 18px -12px #1967d27a}
 .intro-guide-tile .guide-paper{width:61px;height:86px;aspect-ratio:auto;flex-shrink:0}.intro-guide-tile .guide-paper>img{width:100%;height:100%;object-fit:cover;object-position:top}.intro-guide-tile .paper-open{display:none}
 .intro-guide-tile>strong{font-size:10px;line-height:1.3;font-weight:500;color:#3d536f;min-height:26px;display:flex;align-items:center;text-align:center}.intro-guide-action{font-size:10px;line-height:14px;color:#1967d2;display:flex;gap:5px;align-items:center}
-.intro-carousel-controls{display:flex;align-items:center;justify-content:center;gap:14px;align-self:center;min-height:28px}.intro-carousel-controls>span{font-size:11px;color:#728299}.intro-carousel-controls button{width:28px;height:28px;min-height:28px;padding:4px}
+.intro-carousel-controls{display:flex;align-items:center;justify-content:center;gap:8px;align-self:center}
+.intro-carousel-controls>span{font-size:12px;font-variant-numeric:tabular-nums;color:var(--color-text-secondary)}
+.intro-carousel-controls>button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--color-action-primary);transition:color .18s ease}
+.intro-carousel-controls>button:not(:disabled):hover{color:var(--color-action-hover)}
+.intro-carousel-controls .action-arrow circle{fill-opacity:.85}
+@media(pointer:coarse){.intro-carousel-controls>button{width:44px;height:44px}}
 .intro-guide-tile .guide-text-paper{padding:5px;gap:3px}.intro-guide-tile .guide-text-paper>strong{font-size:5px}.intro-guide-tile .guide-text-paper>span{font-size:3px;line-height:1.4}.intro-guide-tile .guide-text-paper .brand-mark{width:8px;height:8px}
 @media(max-width:600px){.entry-welcome .intro-guides{padding:22px 20px}.entry-welcome .intro-guide-story>strong{font-size:20px;line-height:1.3}.entry-welcome .intro-guide-story>p{font-size:12px;line-height:1.5}.intro-guide-carousel{gap:8px}}
 
 .intro-guide-tile[hidden]{display:none}
+.intro-guide-carousel[data-page-direction="next"]{--guide-slide:16px}
+.intro-guide-carousel[data-page-direction="previous"]{--guide-slide:-16px}
+.intro-guide-carousel[data-page-direction] .intro-guide-tile:not([hidden]){animation:guide-page-enter .32s cubic-bezier(.2,.75,.25,1) backwards}
+@keyframes guide-page-enter{
+ from{opacity:.35;translate:var(--guide-slide) 3px}
+ to{opacity:1;translate:0 0}
+}
