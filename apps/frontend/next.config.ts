@@ -5,7 +5,7 @@ const config: NextConfig = {
   outputFileTracingRoot: path.resolve(import.meta.dirname,'../..'),
   poweredByHeader: false,
   devIndicators: false,
-  logging:{incomingRequests:{ignore:[/^\/auth\/hubspot\/callback/]}},
+  logging:{incomingRequests:{ignore:[/^\/auth\/hubspot\/callback/, /^\/demo\/mcp\/authorize/]}},
   async redirects(){
     const origin=process.env.CHOREOGRAPH_ORIGIN;
     // Match the browser's host before NextURL normalizes loopback addresses.

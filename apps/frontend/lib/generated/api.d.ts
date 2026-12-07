@@ -73,6 +73,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mcp/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sync */
+        get: operations["sync_v1_mcp_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_v1_mcp_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/business-review/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Business Review */
+        get: operations["get_business_review_v1_mcp_business_review__ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/business-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Business Decision */
+        post: operations["business_decision_v1_mcp_business_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Consent */
+        post: operations["consent_v1_mcp_consent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Authorize */
+        post: operations["authorize_v1_mcp_authorize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/authorization/{grant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Authorization Receipt */
+        get: operations["authorization_receipt_v1_mcp_authorization__grant_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Token */
+        post: operations["token_v1_mcp_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disconnect */
+        post: operations["disconnect_v1_mcp_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/availability": {
         parameters: {
             query?: never;
@@ -402,6 +555,56 @@ export interface components {
             /** Crm State */
             crm_state: string;
         };
+        /** AppointmentDay */
+        AppointmentDay: {
+            /** Date */
+            date: string;
+            /** Weekday */
+            weekday: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "busy" | "closed" | "past" | "outside";
+            /** Slots */
+            slots: components["schemas"]["AppointmentSlot"][];
+        };
+        /** AppointmentSlot */
+        AppointmentSlot: {
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Offer Ref */
+            offer_ref: string;
+        };
+        /** AppointmentWindow */
+        AppointmentWindow: {
+            /** Week Start */
+            week_start: string;
+            /** Period */
+            period: ("morning" | "afternoon") | null;
+            /** Can Previous */
+            can_previous: boolean;
+            /** Can Next */
+            can_next: boolean;
+            quote: components["schemas"]["CustomerQuote"] | null;
+            /** Missing */
+            missing: ("service" | "bedrooms")[];
+            /** Days */
+            days: components["schemas"]["AppointmentDay"][];
+        };
+        /** ApproveConsent */
+        ApproveConsent: {
+            request: components["schemas"]["OAuthRequest"];
+            /** Generation */
+            generation: number;
+            /**
+             * Allow Direct Booking
+             * @default false
+             */
+            allow_direct_booking: boolean;
+        };
         /** BookingCommand */
         BookingCommand: {
             /** Generation */
@@ -619,6 +822,29 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** ConsentContext */
+        ConsentContext: {
+            request: components["schemas"]["OAuthRequest"];
+        };
+        /** CustomerQuote */
+        CustomerQuote: {
+            /** Service */
+            service: string;
+            /** Bedrooms */
+            bedrooms: number;
+            /** Oven */
+            oven: boolean;
+            /** Currency */
+            currency: string;
+            /** Cents */
+            cents: number;
+            /** Minutes */
+            minutes: number;
+            /** Revision */
+            revision: number;
+            /** Items */
+            items: components["schemas"]["QuoteLine"][];
+        };
         /** DayView */
         DayView: {
             /**
@@ -637,6 +863,15 @@ export interface components {
             slots: components["schemas"]["SlotView"][];
             /** Occupied */
             occupied: components["schemas"]["OccupiedView"][];
+        };
+        /** DisconnectGrant */
+        DisconnectGrant: {
+            /** Generation */
+            generation: number;
+            /** Revision */
+            revision?: number | null;
+            /** Grant Id */
+            grant_id: string;
         };
         /** DocumentDetail */
         DocumentDetail: {
@@ -716,6 +951,200 @@ export interface components {
              */
             profile: "fake" | "live";
         };
+        /** McpAppointmentResult */
+        McpAppointmentResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "appointments";
+            window: components["schemas"]["AppointmentWindow"];
+        };
+        /** McpApprovalResult */
+        McpApprovalResult: {
+            /** Redirect Url */
+            redirect_url: string;
+            /** Grant Id */
+            grant_id: string;
+        };
+        /** McpAuthorizationReceipt */
+        McpAuthorizationReceipt: {
+            /** Connected */
+            connected: boolean;
+        };
+        /** McpBusinessAppointmentTerms */
+        McpBusinessAppointmentTerms: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Staff Id */
+            staff_id: ("ada" | "noah") | null;
+        };
+        /** McpBusinessReviewView */
+        McpBusinessReviewView: {
+            /**
+             * Ref
+             * Format: uuid
+             */
+            ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_review" | "confirmed" | "dismissed" | "stale" | "expired" | "failed";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "approve" | "decline" | "reschedule" | "cancel" | "complete";
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Request Revision */
+            request_revision: number;
+            /**
+             * Service
+             * @enum {string}
+             */
+            service: "regular" | "deep" | "move-out";
+            quote: components["schemas"]["QuoteView"];
+            current: components["schemas"]["McpBusinessAppointmentTerms"];
+            proposed: components["schemas"]["McpBusinessAppointmentTerms"] | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Failure Message */
+            failure_message: string | null;
+        };
+        /** McpGrantView */
+        McpGrantView: {
+            /** Id */
+            id: string;
+            /** Client */
+            client: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Allow Direct Booking
+             * @default false
+             */
+            allow_direct_booking: boolean;
+        };
+        /** McpGuidePassage */
+        McpGuidePassage: {
+            /** Title */
+            title: string;
+            /** Page */
+            page: number;
+            /** Section */
+            section: string;
+            /** Excerpt */
+            excerpt: string;
+            /** Href */
+            href: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+        };
+        /** McpGuideResult */
+        McpGuideResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "guides";
+            /** Passages */
+            passages: components["schemas"]["McpGuidePassage"][];
+        };
+        /** McpQuoteResult */
+        McpQuoteResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "quote";
+            quote: components["schemas"]["QuoteView"];
+        };
+        /** McpReviewView */
+        McpReviewView: {
+            /**
+             * Ref
+             * Format: uuid
+             */
+            ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending_review" | "confirmed" | "dismissed" | "stale" | "expired";
+            /** Revision */
+            revision: number;
+            quote: components["schemas"]["QuoteView"];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Request Id */
+            request_id: string | null;
+        };
+        /** McpSessionView */
+        McpSessionView: {
+            /** Endpoint */
+            endpoint: string;
+            /** Grants */
+            grants: components["schemas"]["McpGrantView"][];
+            /** Result */
+            result: components["schemas"]["McpGuideResult"] | components["schemas"]["McpQuoteResult"] | components["schemas"]["McpAppointmentResult"] | null;
+            review: components["schemas"]["McpReviewView"] | null;
+            /** Business Endpoint */
+            business_endpoint: string | null;
+            /** Business Grants */
+            business_grants: components["schemas"]["McpGrantView"][];
+            business_review: components["schemas"]["McpBusinessReviewView"] | null;
+        };
+        /** McpSyncView */
+        McpSyncView: {
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+            /** Generation */
+            generation: number;
+            /** Revision */
+            revision: number;
+            /** Connected */
+            connected: boolean;
+            /** Business Connected */
+            business_connected: boolean | null;
+        };
         /** MutationView */
         MutationView: {
             state: components["schemas"]["SessionView"];
@@ -759,6 +1188,28 @@ export interface components {
             /** Simulated */
             simulated: boolean;
         };
+        /** OAuthRequest */
+        OAuthRequest: {
+            /** Client Id */
+            client_id: string;
+            /** Redirect Uri */
+            redirect_uri: string;
+            /** Response Type */
+            response_type: string;
+            /** Code Challenge */
+            code_challenge: string;
+            /** Code Challenge Method */
+            code_challenge_method: string;
+            /** State */
+            state: string;
+            /** Resource */
+            resource: string;
+            /**
+             * Scope
+             * @default
+             */
+            scope: string;
+        };
         /** OccupiedView */
         OccupiedView: {
             /**
@@ -790,6 +1241,15 @@ export interface components {
         };
         /** QuoteItem */
         QuoteItem: {
+            /** Name */
+            name: string;
+            /** Cents */
+            cents: number;
+            /** Minutes */
+            minutes: number;
+        };
+        /** QuoteLine */
+        QuoteLine: {
             /** Name */
             name: string;
             /** Cents */
@@ -869,6 +1329,23 @@ export interface components {
             restart: boolean;
             /** Generation */
             generation: number;
+        };
+        /** ReviewCommand */
+        ReviewCommand: {
+            /** Generation */
+            generation: number;
+            /** Revision */
+            revision: number;
+            /**
+             * Review Ref
+             * Format: uuid
+             */
+            review_ref: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirm" | "dismiss";
         };
         /** Scenario */
         Scenario: {
@@ -956,6 +1433,7 @@ export interface components {
              * @default false
              */
             crm_schema_setup_allowed: boolean;
+            mcp: components["schemas"]["McpSessionView"] | null;
         };
         /** SlotView */
         SlotView: {
@@ -1232,6 +1710,288 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_v1_mcp_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpSyncView"];
+                };
+            };
+        };
+    };
+    decide_v1_mcp_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MutationView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_business_review_v1_mcp_business_review__ref__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpBusinessReviewView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    business_decision_v1_mcp_business_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MutationView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consent_v1_mcp_consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentContext"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    authorize_v1_mcp_authorize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveConsent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpApprovalResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    authorization_receipt_v1_mcp_authorization__grant_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpAuthorizationReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    token_v1_mcp_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_v1_mcp_disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisconnectGrant"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MutationView"];
                 };
             };
             /** @description Validation Error */

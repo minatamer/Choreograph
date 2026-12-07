@@ -33,9 +33,11 @@ def application(role, settings, engine, values, *, ai_runtime=None,crm_provider=
         publisher=CloudTasks(TasksConfig.parse(values),authorized=True)
     if role == 'api':
         from .api import create_app
+        from .mcp.configuration import configuration as mcp_configuration
         try:
             return create_app(settings, engine, ai_runtime=ai_runtime,crm_provider=crm_provider,
-                              publisher=publisher,close_publisher=publisher is not None)
+                              publisher=publisher, close_publisher=publisher is not None,
+                              mcp_config=mcp_configuration(values, settings.origin))
         except BaseException:
             if publisher is not None:publisher.close()
             raise

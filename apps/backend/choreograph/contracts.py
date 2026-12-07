@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .mcp.customer import AppointmentWindow
 from .parse_document import MAX_PDF_BYTES
 
 
@@ -180,6 +181,89 @@ class OAuthChallenge(Contract):
     simulated: bool
 
 
+class McpGrantView(Contract):
+    id: str
+    client: str
+    expires_at: datetime
+    allow_direct_booking: bool = False
+
+
+class McpGuidePassage(Contract):
+    title: str
+    page: int
+    section: str
+    excerpt: str
+    href: str
+    version_id: UUID
+
+
+class McpGuideResult(Contract):
+    kind: Literal['guides']
+    passages: list[McpGuidePassage]
+
+
+class McpQuoteResult(Contract):
+    kind: Literal['quote']
+    quote: QuoteView
+
+
+class McpAppointmentResult(Contract):
+    kind: Literal['appointments']
+    window: AppointmentWindow
+
+
+class McpReviewView(Contract):
+    ref: UUID
+    status: Literal['pending_review', 'confirmed', 'dismissed', 'stale', 'expired']
+    revision: int
+    quote: QuoteView
+    start: datetime
+    end: datetime
+    expires_at: datetime
+    request_id: UUID | None = None
+
+
+McpBusinessAction = Literal['approve', 'decline', 'reschedule', 'cancel', 'complete']
+
+
+class McpBusinessAppointmentTerms(Contract):
+    start: datetime
+    end: datetime
+    staff_id: Literal['ada', 'noah'] | None = None
+
+
+class McpBusinessReviewView(Contract):
+    ref: UUID
+    status: Literal['pending_review', 'confirmed', 'dismissed', 'stale', 'expired', 'failed']
+    action: McpBusinessAction
+    request_id: UUID
+    request_revision: int
+    service: ServiceName
+    quote: QuoteView
+    current: McpBusinessAppointmentTerms
+    proposed: McpBusinessAppointmentTerms | None = None
+    expires_at: datetime
+    failure_message: str | None = None
+
+
+class McpSessionView(Contract):
+    endpoint: str
+    grants: list[McpGrantView]
+    result: McpGuideResult | McpQuoteResult | McpAppointmentResult | None = None
+    review: McpReviewView | None = None
+    business_endpoint: str | None = None
+    business_grants: list[McpGrantView] = Field(default_factory=list)
+    business_review: McpBusinessReviewView | None = None
+
+
+class McpSyncView(Contract):
+    workspace_id: UUID
+    generation: int
+    revision: int
+    connected: bool
+    business_connected: bool | None = None
+
+
 class SessionView(Contract):
     workspace_id: UUID
     timezone: str
@@ -206,6 +290,7 @@ class SessionView(Contract):
     connection: CRMConnectionView | None = None
     crm_available: bool = True
     crm_schema_setup_allowed: bool = False
+    mcp: McpSessionView | None = None
 
 
 class Command(Contract):

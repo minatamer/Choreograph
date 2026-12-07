@@ -58,7 +58,7 @@ jobs:
       - name: Install locked dependencies
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -r apps/backend/requirements.lock.txt
+          .venv/bin/python -m pip install -r apps/backend/requirements.lock.txt -r apps/backend/requirements.mcp.lock.txt
           .venv/bin/python -m pip check
           npm ci
       - name: Check numeric substitution in Cloud Run examples

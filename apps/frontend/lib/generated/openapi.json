@@ -133,6 +133,330 @@
         }
       }
     },
+    "/v1/mcp/status": {
+      "get": {
+        "summary": "Sync",
+        "operationId": "sync_v1_mcp_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpSyncView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/review": {
+      "post": {
+        "summary": "Decide",
+        "operationId": "decide_v1_mcp_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/business-review/{ref}": {
+      "get": {
+        "summary": "Get Business Review",
+        "operationId": "get_business_review_v1_mcp_business_review__ref__get",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpBusinessReviewView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/business-review": {
+      "post": {
+        "summary": "Business Decision",
+        "operationId": "business_decision_v1_mcp_business_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/consent": {
+      "post": {
+        "summary": "Consent",
+        "operationId": "consent_v1_mcp_consent_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentContext"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/authorize": {
+      "post": {
+        "summary": "Authorize",
+        "operationId": "authorize_v1_mcp_authorize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveConsent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpApprovalResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/authorization/{grant_id}": {
+      "get": {
+        "summary": "Authorization Receipt",
+        "operationId": "authorization_receipt_v1_mcp_authorization__grant_id__get",
+        "parameters": [
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Grant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpAuthorizationReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/token": {
+      "post": {
+        "summary": "Token",
+        "operationId": "token_v1_mcp_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/disconnect": {
+      "post": {
+        "summary": "Disconnect",
+        "operationId": "disconnect_v1_mcp_disconnect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectGrant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/availability": {
       "get": {
         "summary": "Get Availability",
@@ -966,6 +1290,164 @@
         ],
         "title": "ActionReceipt"
       },
+      "AppointmentDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "weekday": {
+            "type": "string",
+            "title": "Weekday"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "busy",
+              "closed",
+              "past",
+              "outside"
+            ],
+            "title": "Status"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/AppointmentSlot"
+            },
+            "type": "array",
+            "title": "Slots"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date",
+          "weekday",
+          "status",
+          "slots"
+        ],
+        "title": "AppointmentDay"
+      },
+      "AppointmentSlot": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "title": "End"
+          },
+          "offer_ref": {
+            "type": "string",
+            "title": "Offer Ref"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "offer_ref"
+        ],
+        "title": "AppointmentSlot"
+      },
+      "AppointmentWindow": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "title": "Week Start"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "morning",
+                  "afternoon"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "can_previous": {
+            "type": "boolean",
+            "title": "Can Previous"
+          },
+          "can_next": {
+            "type": "boolean",
+            "title": "Can Next"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "service",
+                "bedrooms"
+              ]
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/AppointmentDay"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "week_start",
+          "period",
+          "can_previous",
+          "can_next",
+          "quote",
+          "missing",
+          "days"
+        ],
+        "title": "AppointmentWindow"
+      },
+      "ApproveConsent": {
+        "properties": {
+          "request": {
+            "$ref": "#/components/schemas/OAuthRequest"
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Generation"
+          },
+          "allow_direct_booking": {
+            "type": "boolean",
+            "title": "Allow Direct Booking",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request",
+          "generation"
+        ],
+        "title": "ApproveConsent"
+      },
       "BookingCommand": {
         "properties": {
           "generation": {
@@ -1508,6 +1990,71 @@
         ],
         "title": "Command"
       },
+      "ConsentContext": {
+        "properties": {
+          "request": {
+            "$ref": "#/components/schemas/OAuthRequest"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "ConsentContext"
+      },
+      "CustomerQuote": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "bedrooms": {
+            "type": "integer",
+            "title": "Bedrooms"
+          },
+          "oven": {
+            "type": "boolean",
+            "title": "Oven"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "cents": {
+            "type": "integer",
+            "title": "Cents"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "service",
+          "bedrooms",
+          "oven",
+          "currency",
+          "cents",
+          "minutes",
+          "revision",
+          "items"
+        ],
+        "title": "CustomerQuote"
+      },
       "DayView": {
         "properties": {
           "date": {
@@ -1555,6 +2102,39 @@
           "occupied"
         ],
         "title": "DayView"
+      },
+      "DisconnectGrant": {
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Generation"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "grant_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Grant Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "generation",
+          "grant_id"
+        ],
+        "title": "DisconnectGrant"
       },
       "DocumentDetail": {
         "properties": {
@@ -1787,6 +2367,496 @@
         ],
         "title": "Health"
       },
+      "McpAppointmentResult": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "appointments",
+            "title": "Kind"
+          },
+          "window": {
+            "$ref": "#/components/schemas/AppointmentWindow"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "window"
+        ],
+        "title": "McpAppointmentResult"
+      },
+      "McpApprovalResult": {
+        "properties": {
+          "redirect_url": {
+            "type": "string",
+            "title": "Redirect Url"
+          },
+          "grant_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Grant Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "redirect_url",
+          "grant_id"
+        ],
+        "title": "McpApprovalResult"
+      },
+      "McpAuthorizationReceipt": {
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connected"
+        ],
+        "title": "McpAuthorizationReceipt"
+      },
+      "McpBusinessAppointmentTerms": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "staff_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ada",
+                  "noah"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "staff_id"
+        ],
+        "title": "McpBusinessAppointmentTerms"
+      },
+      "McpBusinessReviewView": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Ref"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_review",
+              "confirmed",
+              "dismissed",
+              "stale",
+              "expired",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "decline",
+              "reschedule",
+              "cancel",
+              "complete"
+            ],
+            "title": "Action"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "request_revision": {
+            "type": "integer",
+            "title": "Request Revision"
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "deep",
+              "move-out"
+            ],
+            "title": "Service"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteView"
+          },
+          "current": {
+            "$ref": "#/components/schemas/McpBusinessAppointmentTerms"
+          },
+          "proposed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpBusinessAppointmentTerms"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "status",
+          "action",
+          "request_id",
+          "request_revision",
+          "service",
+          "quote",
+          "current",
+          "proposed",
+          "expires_at",
+          "failure_message"
+        ],
+        "title": "McpBusinessReviewView"
+      },
+      "McpGrantView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "client": {
+            "type": "string",
+            "title": "Client"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "allow_direct_booking": {
+            "type": "boolean",
+            "title": "Allow Direct Booking",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "client",
+          "expires_at",
+          "allow_direct_booking"
+        ],
+        "title": "McpGrantView"
+      },
+      "McpGuidePassage": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          },
+          "href": {
+            "type": "string",
+            "title": "Href"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "page",
+          "section",
+          "excerpt",
+          "href",
+          "version_id"
+        ],
+        "title": "McpGuidePassage"
+      },
+      "McpGuideResult": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "guides",
+            "title": "Kind"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/McpGuidePassage"
+            },
+            "type": "array",
+            "title": "Passages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "passages"
+        ],
+        "title": "McpGuideResult"
+      },
+      "McpQuoteResult": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "quote",
+            "title": "Kind"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteView"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "quote"
+        ],
+        "title": "McpQuoteResult"
+      },
+      "McpReviewView": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Ref"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_review",
+              "confirmed",
+              "dismissed",
+              "stale",
+              "expired"
+            ],
+            "title": "Status"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteView"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "status",
+          "revision",
+          "quote",
+          "start",
+          "end",
+          "expires_at",
+          "request_id"
+        ],
+        "title": "McpReviewView"
+      },
+      "McpSessionView": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/McpGrantView"
+            },
+            "type": "array",
+            "title": "Grants"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpGuideResult"
+              },
+              {
+                "$ref": "#/components/schemas/McpQuoteResult"
+              },
+              {
+                "$ref": "#/components/schemas/McpAppointmentResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "business_endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Endpoint"
+          },
+          "business_grants": {
+            "items": {
+              "$ref": "#/components/schemas/McpGrantView"
+            },
+            "type": "array",
+            "title": "Business Grants"
+          },
+          "business_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpBusinessReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "endpoint",
+          "grants",
+          "result",
+          "review",
+          "business_endpoint",
+          "business_grants",
+          "business_review"
+        ],
+        "title": "McpSessionView"
+      },
+      "McpSyncView": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "generation": {
+            "type": "integer",
+            "title": "Generation"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          },
+          "business_connected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Connected"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "generation",
+          "revision",
+          "connected",
+          "business_connected"
+        ],
+        "title": "McpSyncView"
+      },
       "MutationView": {
         "properties": {
           "state": {
@@ -1938,6 +3008,70 @@
         ],
         "title": "OAuthChallenge"
       },
+      "OAuthRequest": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Client Id"
+          },
+          "redirect_uri": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Redirect Uri"
+          },
+          "response_type": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Response Type"
+          },
+          "code_challenge": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Code Challenge"
+          },
+          "code_challenge_method": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Code Challenge Method"
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "State"
+          },
+          "resource": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Resource"
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Scope",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_id",
+          "redirect_uri",
+          "response_type",
+          "code_challenge",
+          "code_challenge_method",
+          "state",
+          "resource"
+        ],
+        "title": "OAuthRequest"
+      },
       "OccupiedView": {
         "properties": {
           "start": {
@@ -2017,6 +3151,30 @@
           "minutes"
         ],
         "title": "QuoteItem"
+      },
+      "QuoteLine": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "cents": {
+            "type": "integer",
+            "title": "Cents"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "cents",
+          "minutes"
+        ],
+        "title": "QuoteLine"
       },
       "QuoteView": {
         "properties": {
@@ -2191,6 +3349,42 @@
           "generation"
         ],
         "title": "ResetSession"
+      },
+      "ReviewCommand": {
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Generation"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          },
+          "review_ref": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Review Ref"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "dismiss"
+            ],
+            "title": "Decision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "generation",
+          "revision",
+          "review_ref",
+          "decision"
+        ],
+        "title": "ReviewCommand"
       },
       "Scenario": {
         "properties": {
@@ -2428,6 +3622,16 @@
             "type": "boolean",
             "title": "Crm Schema Setup Allowed",
             "default": false
+          },
+          "mcp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpSessionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -2457,7 +3661,8 @@
           "upload_attempts_left",
           "connection",
           "crm_available",
-          "crm_schema_setup_allowed"
+          "crm_schema_setup_allowed",
+          "mcp"
         ],
         "title": "SessionView"
       },

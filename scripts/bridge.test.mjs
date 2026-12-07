@@ -15,6 +15,14 @@ test('bridge permits the guest vocabulary and rejects arbitrary/internal destina
   for(const action of ['cancel','delete','approve','clear/extra'])assert.equal(approvedRoute('POST',['calendar',id,action]),false);
   assert.equal(approvedRoute('GET',['calendar',id,'clear']),false);
 });
+test('MCP approval receipts are read-only and accept only the exact public grant ID shape',()=>{
+  const grantId='0'.repeat(32);
+  assert.equal(approvedRoute('GET',['mcp','authorization',grantId]),true);
+  assert.equal(approvedRoute('POST',['mcp','authorization',grantId]),false);
+  for(const id of ['0'.repeat(31),'0'.repeat(33),'A'.repeat(32),'../status']){
+    assert.equal(approvedRoute('GET',['mcp','authorization',id]),false);
+  }
+});
 test('body admission cancels oversized and stalled streams',async()=>{
   let cancelled=false;
   const large=new ReadableStream({start(c){c.enqueue(new Uint8Array(20));},cancel(){cancelled=true;}});

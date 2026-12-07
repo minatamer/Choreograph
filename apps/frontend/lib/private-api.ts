@@ -32,14 +32,14 @@ export function createAPIAuthorizer(fetcher:typeof fetch=fetch,now:()=>number=Da
     pending={audience,promise};
     try{return await promise;}finally{if(pending?.promise===promise)pending=null;}
   }
-  return async(headers:Headers,api:URL,values:Values=process.env)=>{
+  return async(headers:Headers,api:URL,values:Values=process.env,header:'authorization'|'x-serverless-authorization'='authorization')=>{
     const mode=values.CHOREOGRAPH_API_AUTH??'none';
     if(mode==='none')return;
     if(mode!=='google'||api.protocol!=='https:')throw Error('API_IDENTITY_CONFIGURATION_INVALID');
     const audience=values.CHOREOGRAPH_API_AUDIENCE??api.origin;
     const target=new URL(audience);
     if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||target.pathname!=='/')throw Error('API_IDENTITY_CONFIGURATION_INVALID');
-    headers.set('authorization',`Bearer ${await identity(audience)}`);
+    headers.set(header,`Bearer ${await identity(audience)}`);
   };
 }
 

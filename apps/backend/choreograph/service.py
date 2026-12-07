@@ -279,6 +279,21 @@ def booking_receipt(db,workspace,enquiry,reservation,action,now):
             'booking_id':str(reservation.id) if reservation else None,'enquiry_revision':enquiry.revision,'crm_state':crm_state}}
 
 
+def booking_slot(db, workspace, enquiry, reservation, action, preferred_at, staff_id, now):
+    """Resolve the exact terms used by both booking review and commitment."""
+    verified=domain.quote(enquiry.fields['service'],enquiry.fields['bedrooms'],enquiry.fields.get('oven',False),
+                          enquiry.quote['revision'])
+    if verified!=enquiry.quote:
+        raise DomainError('QUOTE_CHANGED','The saved quote needs a fresh review.')
+    if action=='reschedule' and preferred_at is None:
+        raise DomainError('REVIEW_REQUIRED','Choose and review a new time before rescheduling.',422)
+    start=domain.validate_start(preferred_at or enquiry.preferred_at,enquiry.quote['minutes'],workspace.timezone,now)
+    candidates=domain.eligible(start,enquiry.quote['minutes'],busy_records(db,workspace,exclude_enquiry=enquiry.id))
+    if (staff_id and staff_id not in candidates) or not candidates:
+        raise DomainError('TIME_OCCUPIED','That cleaner cannot fit the full appointment. Choose another time or cleaner.')
+    return start,staff_id or (reservation.staff_id if reservation and reservation.staff_id in candidates else candidates[0])
+
+
 def booking_command(db,workspace,request_id,action,body,now):
     require_revision(workspace,body.revision)
     enquiry=owned_request(db,workspace,request_id)
@@ -291,18 +306,8 @@ def booking_command(db,workspace,request_id,action,body,now):
         expected='awaiting_review' if action=='approve' else 'confirmed'
         if enquiry.status!=expected:
             raise DomainError('STATUS_CHANGED','This request is no longer waiting for that action.')
-        verified=domain.quote(enquiry.fields['service'],enquiry.fields['bedrooms'],enquiry.fields.get('oven',False),enquiry.quote['revision'])
-        if verified!=enquiry.quote:
-            raise DomainError('QUOTE_CHANGED','The saved quote needs a fresh review.')
-        proposed=getattr(body,'preferred_at',None)
-        if action=='reschedule' and proposed is None:
-            raise DomainError('REVIEW_REQUIRED','Choose and review a new time before rescheduling.',422)
-        start=domain.validate_start(proposed or enquiry.preferred_at,enquiry.quote['minutes'],workspace.timezone,now)
-        candidates=domain.eligible(start,enquiry.quote['minutes'],busy_records(db,workspace,exclude_enquiry=enquiry.id))
-        selected=getattr(body,'staff_id',None)
-        if (selected and selected not in candidates) or not candidates:
-            raise DomainError('TIME_OCCUPIED','That cleaner cannot fit the full appointment. Choose another time or cleaner.')
-        staff=selected or (reservation.staff_id if reservation and reservation.staff_id in candidates else candidates[0])
+        start,staff=booking_slot(db,workspace,enquiry,reservation,action,getattr(body,'preferred_at',None),
+                                 getattr(body,'staff_id',None),now)
         if action=='reschedule' and reservation and reservation.starts_at==start and reservation.staff_id==staff:
             return {'request_id':str(enquiry.id),'receipt':None}
         if reservation is None:

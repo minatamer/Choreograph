@@ -33,3 +33,12 @@ test('metadata failure never falls back to an unauthenticated upstream request',
     await assert.rejects(auth(headers,target,values));assert.equal(headers.has('authorization'),false);
   }
 });
+
+test('Cloud Run identity for the MCP relay leaves the guest Authorization intact', async()=>{
+  const identity=jwt(target.origin,Date.now()/1000+300);
+  const auth=createAPIAuthorizer(async()=>new Response(identity,{headers:{'Metadata-Flavor':'Google'}}));
+  const headers=new Headers({authorization:'Bearer fixture-guest-grant'});
+  await auth(headers,target,values,'x-serverless-authorization');
+  assert.equal(headers.get('authorization'),'Bearer fixture-guest-grant');
+  assert.equal(headers.get('x-serverless-authorization'),`Bearer ${identity}`);
+});

@@ -1,7 +1,25 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {overviewAgenda,overviewDay,overviewWeek,weekOf} from '../apps/frontend/lib/business-overview-data.ts';
+import {weekUtcOffset} from '../apps/frontend/lib/timezone.ts';
 const event=(id,starts_at,ends_at,fields={})=>({id,enquiry_id:null,staff_id:'ada',starts_at,ends_at,state:'confirmed',label:'Home clean',...fields});
+
+test('dashboard agenda and statistics match the Business MCP parity fixture',()=>{
+ const fixture=JSON.parse(readFileSync(new URL('../apps/backend/tests/fixtures/business-mcp-dashboard.json',import.meta.url),'utf8'));
+ const {calendar,timezone,week_start,day,as_of,expected}=fixture;
+ const agenda=overviewAgenda(calendar,timezone,Date.parse(as_of));
+ assert.deepEqual(agenda.agenda.map(row=>row.id),expected.today_agenda);
+ assert.deepEqual(agenda.upcoming.map(row=>row.id),expected.upcoming);
+ const week=overviewWeek(calendar,week_start,timezone);
+ assert.deepEqual(week.services,expected.services);
+ assert.deepEqual(week.days.map(row=>row.hours*60),expected.daily_minutes);
+ assert.deepEqual(Object.fromEntries(week.staff.map(row=>[row.id,row.hours*60])),expected.staff_minutes);
+ assert.equal(week.days.reduce((total,row)=>total+row.hours*60,0),expected.calendar_minutes);
+ assert.deepEqual(weekUtcOffset(timezone,week_start).split(' / '),expected.utc_offsets);
+ const details=overviewDay(calendar,day,timezone);
+ assert.deepEqual({appointments:details.appointments,blocked:details.blocked,cancelled:details.cancelled},expected.day_detail);
+});
 
 test('agenda follows the saved local day, includes overnight work and excludes released time',()=>{
  const overnight=event('overnight','2026-10-22T20:00Z','2026-10-22T23:30Z');

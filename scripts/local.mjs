@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, openSync, closeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomBytes, randomUUID} from 'node:crypto';
 import {parseEnv} from 'node:util';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -72,10 +72,10 @@ function descendants(pid) {
   const parsed=result.stdout.trim()?JSON.parse(result.stdout):[];
   return Array.isArray(parsed)?parsed:[parsed];
 }
-async function ready(url, child) {
+async function ready(url, child, accepts = response => response.ok) {
   for (let n = 0; n < 100; n++) {
     if (!identity(child.pid)) throw new Error('Owned service exited before readiness.');
-    try { if ((await fetch(url, { signal: AbortSignal.timeout(1000) })).ok) return; } catch {}
+    try { if (await accepts(await fetch(url, { signal: AbortSignal.timeout(1000) }))) return; } catch {}
     await new Promise(resolve => setTimeout(resolve, 400));
   }
   throw new Error('Owned service did not become ready; inspect .runtime logs.');
@@ -105,11 +105,15 @@ export async function launchBackground(command, args, { cwd, env, log }) {
     return child;
   } finally { closeSync(fd); }
 }
-async function start(target) {
+async function start(target, {withMcp = false} = {}) {
   const receipts = readReceipts();
   if (Object.entries(receipts).some(([name,r]) => (!target||name===target)&&(identity(r.pid)||(r.descendants??[]).some(item=>{const current=identity(item.ProcessId);return current&&current.CreationDate===item.CreationDate&&current.CommandLine===item.CommandLine;})))) throw new Error('Recorded services still exist. Check status before starting.');
   if(!target||target==='frontend')await assertFree(services.ports.frontend);
   if(!target||target==='api')await assertFree(services.ports.api);
+  if(withMcp) {
+    await assertFree(services.ports.mcp);
+    run(python, ['-c', 'import mcp'], {cwd: path.join(root, 'apps/backend')});
+  }
   if(!target||target==='frontend')run(process.execPath,[path.join(root,'scripts/pdf-assets.mjs')]);
   mkdirSync(runtime, { recursive: true });
   const definitions = [
@@ -121,6 +125,30 @@ async function start(target) {
     [name,localEnvironment(process.env,readFileSync(path.join(cwd,'.env.local'),'utf8'),name)]));
   if(!target&&['CHOREOGRAPH_ORIGIN','CHOREOGRAPH_BRIDGE_SECRET'].some(key=>environments.api[key]!==environments.frontend[key])){
     throw new Error('App-local origin and bridge settings must match. No service was started.');
+  }
+  if(withMcp) {
+    const issuer = environments.frontend.CHOREOGRAPH_ORIGIN;
+    const mcpOrigin = new URL(issuer);
+    mcpOrigin.port = String(services.ports.mcp);
+    const resource = new URL('/mcp', mcpOrigin).href;
+    const relayEndpoint = new URL('/mcp', issuer).href;
+    const caller = randomBytes(48).toString('base64url');
+    const appDirectory = path.join(root, 'apps/backend');
+    environments.api.CHOREOGRAPH_MCP_RESOURCE = resource;
+    environments.api.CHOREOGRAPH_MCP_RELAY_ENDPOINT = relayEndpoint;
+    environments.api.CHOREOGRAPH_MCP_LOCAL_KEY = caller;
+    environments.api.CHOREOGRAPH_API_URL = environments.frontend.CHOREOGRAPH_API_URL ?? `http://${services.host}:${services.ports.api}`;
+    environments.frontend.CHOREOGRAPH_MCP_RESOURCE = resource;
+    environments.frontend.CHOREOGRAPH_MCP_RELAY_ENDPOINT = relayEndpoint;
+    environments.mcp = {
+      ...localEnvironment(process.env, ''),
+      CHOREOGRAPH_MCP_RESOURCE: resource,
+      CHOREOGRAPH_MCP_ISSUER: issuer,
+      CHOREOGRAPH_MCP_API_URL: `http://${services.host}:${services.ports.api}`,
+      CHOREOGRAPH_MCP_LOCAL_KEY: caller,
+    };
+    definitions.push(['mcp', python, ['-m', 'choreograph.mcp', '--port', String(services.ports.mcp)],
+      appDirectory, `http://${services.host}:${services.ports.mcp}/.well-known/oauth-protected-resource/mcp`]);
   }
   if(environments.api?.FAKE_MODE==='false'&&environments.api.AI_PROVIDER==='codex'){
     run(python,['-m','choreograph.server','--prepare-codex-knowledge'],{
@@ -154,11 +182,24 @@ async function start(target) {
     started[name].descendants=descendants(child.pid);
     writeFileSync(receiptPath, JSON.stringify(started,null,2));
   }
+  if(withMcp){
+    const issuer = environments.frontend.CHOREOGRAPH_ORIGIN;
+    for (const suffix of ['', '/business']) {
+      const discovery = new URL(`/.well-known/oauth-protected-resource/mcp${suffix}`, issuer);
+      const resource = environments.frontend.CHOREOGRAPH_MCP_RELAY_ENDPOINT + suffix;
+      await ready(discovery, started.frontend, async response => response.ok &&
+        (await response.json()).resource === resource);
+    }
+  }
   } catch(error) {
     for(const name of launched.reverse())await stop(name);
     throw error;
   }
   console.log(`Choreograph is ready at ${Object.values(environments)[0].CHOREOGRAPH_ORIGIN}`);
+  if(withMcp) {
+    const relay = environments.frontend.CHOREOGRAPH_MCP_RELAY_ENDPOINT;
+    console.log(`Choreograph MCP is ready at ${relay} and ${relay}/business`);
+  }
 }
 async function stop(target) {
   const receipts = readReceipts();
@@ -191,6 +232,7 @@ async function stop(target) {
 }
 async function main(action) {
   if (action === 'start') await start();
+  else if (action === 'start-with-mcp') await start(undefined, {withMcp:true});
   else if (['start-api','start-frontend','start-runner'].includes(action))await start(action.slice(6));
   else if (action === 'stop') await stop();
   else if (['stop-api','stop-frontend','stop-runner'].includes(action))await stop(action.slice(5));

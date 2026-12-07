@@ -6,6 +6,7 @@
   "workspaces": ["apps/frontend"],
   "scripts": {
     "dev": "node scripts/local.mjs start",
+    "dev:mcp": "node scripts/local.mjs start-with-mcp",
     "stop": "node scripts/local.mjs stop",
     "status": "node scripts/local.mjs status",
     "db:up": "node scripts/local.mjs db-up",

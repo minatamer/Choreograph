@@ -1,7 +1,7 @@
 """Inert application factory. Composition and configuration happen in the entry point."""
 import asyncio
 import hmac
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -20,6 +20,7 @@ from .contracts import (
     Command,
     DraftCommand,
     Health,
+    McpSessionView,
     MutationView,
     RequestView,
     ResetSession,
@@ -31,6 +32,7 @@ from .contracts import (
     WeekView,
 )
 from .errors import DomainError
+from .mcp.configuration import McpConfiguration
 from .models import Activity, Enquiry, Outbox, Reservation
 from .persistence import Session, repo_rows, repo_values
 from .sessions import (
@@ -46,10 +48,18 @@ from .verification import TurnstileVerifier, remember_verification, require_veri
 
 
 class Boundary:
-    def __init__(self, app, settings: Settings, body_timeout: float = 10):
+    _MCP_HEADERS = frozenset({
+        b"host", b"origin", b"authorization", b"accept", b"content-type", b"content-length", b"transfer-encoding",
+        b"mcp-protocol-version", b"mcp-session-id", b"last-event-id",
+    })
+
+    def __init__(self, app, settings: Settings, body_timeout: float = 10, mcp_transport=None, direct_mcp=False):
         self.app = app
         self.settings = settings
         self.body_timeout = body_timeout
+        self.mcp_transport = mcp_transport
+        self.mcp_paths = {route.path for route in mcp_transport.routes} if mcp_transport is not None else set()
+        self.direct_mcp = direct_mcp
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -57,12 +67,20 @@ class Boundary:
         headers = dict(scope["headers"])
         async def reject(status, code):
             await JSONResponse({"code": code, "message": "This request could not be accepted."}, status)(scope, receive, send)
-        if scope["path"] != "/health":
+        # The direct local MCP listener has its own scoped credential. The
+        # mounted transport and ordinary website paths use the private bridge.
+        path = scope["path"]
+        if path != "/health" and not (self.direct_mcp and path == "/internal/mcp"):
             if not hmac.compare_digest(headers.get(b"x-choreograph-bridge", b""), self.settings.bridge_secret.encode()):
                 return await reject(403, "BRIDGE_REQUIRED")
             if (scope["method"] not in {"GET", "HEAD"} and
                     headers.get(b"origin", b"").decode("latin1") != self.settings.origin):
                 return await reject(403, "ORIGIN_REQUIRED")
+        if path in self.mcp_paths:
+            if sum(name == b"x-choreograph-bridge" for name, _ in scope["headers"]) != 1:
+                return await reject(403, "BRIDGE_REQUIRED")
+            sdk_headers = [(name, value) for name, value in scope["headers"] if name in self._MCP_HEADERS]
+            return await self.mcp_transport({**scope, "headers": sdk_headers}, receive, send)
         if scope["method"] in {"POST", "PUT", "PATCH"}:
             if headers.get(b"content-type", b"").split(b";")[0] != b"application/json":
                 return await reject(415, "JSON_REQUIRED")
@@ -94,9 +112,16 @@ class Boundary:
         return await self.app(scope, receive, send)
 
 
-def create_app(settings: Settings, engine=None, clock=None,assistant_provider=None,crm_provider=None,ai_runtime=None,verification_provider=None,publisher=None,close_publisher=False) -> FastAPI:
+def create_app(settings: Settings, engine=None, clock=None,assistant_provider=None,crm_provider=None,ai_runtime=None,verification_provider=None,publisher=None,close_publisher=False, *, mcp_config: McpConfiguration | None = None) -> FastAPI:
     from .composition import compose_ai
     from .crm_composition import compose_crm
+
+    mcp_transport = None
+    guides = None
+    if mcp_config and mcp_config.transport_host:
+        from .mcp.transport import load_guides
+
+        guides = load_guides(mcp_config.guide_pack)
     runtime = ai_runtime or compose_ai(settings, engine, assistant_provider=assistant_provider, clock=clock)
     try:
         crm_runtime=crm_provider if crm_provider is not None else compose_crm(settings,engine,clock=clock)
@@ -112,7 +137,10 @@ def create_app(settings: Settings, engine=None, clock=None,assistant_provider=No
     @asynccontextmanager
     async def lifespan(_app):
         try:
-            yield
+            async with AsyncExitStack() as stack:
+                if mcp_transport is not None:
+                    await stack.enter_async_context(mcp_transport.router.lifespan_context(mcp_transport))
+                yield
         finally:
             if close_publisher and publisher is not None:publisher.close()
             try:
@@ -131,10 +159,13 @@ def create_app(settings: Settings, engine=None, clock=None,assistant_provider=No
     app.state.assistant = runtime.assistant
     app.state.crm=crm_runtime
     app.state.verification=verifier
+    app.state.mcp_config = mcp_config
+    app.state.mcp_resource = mcp_config.resource if mcp_config else None
+    if mcp_config and mcp_config.clients is not None:
+        app.state.mcp_clients = mcp_config.clients
     if publisher is not None:
         from .publication import ImmediatePublication
         app.add_middleware(ImmediatePublication,engine=engine,transport=publisher,clock=app.state.clock)
-    app.add_middleware(Boundary, settings=settings)
 
     def unit_of_work():
         if app.state.engine is None:
@@ -177,31 +208,21 @@ def create_app(settings: Settings, engine=None, clock=None,assistant_provider=No
         return Health(profile=settings.profile)
 
     def view(workspace, token):
+        browser=token is not None
         return SessionView(workspace_id=workspace.id, timezone=workspace.timezone,
                            expires_at=workspace.expires_at, generation=workspace.generation,
-                           revision=workspace.revision, csrf=csrf_token(token, settings.bridge_secret), profile=settings.profile,
+                           revision=workspace.revision, csrf=csrf_token(token, settings.bridge_secret) if browser else '',
+                           profile=settings.profile,
                            crm_provider=app.state.crm.provider,
                            crm_schema_setup_allowed=bool(getattr(getattr(app.state.crm,'config',None),'schema_setup_allowed',False)),
-                           crm_mode=workspace.crm_mode, draft=workspace.draft, messages=workspace.messages,
-                           quote=service.current_quote(workspace),scenario=workspace.scenario)
+                           crm_mode=workspace.crm_mode, draft=workspace.draft if browser else {},
+                           messages=workspace.messages if browser else [],
+                           quote=service.current_quote(workspace) if browser else None,scenario=workspace.scenario)
 
-    def full_view(db,workspace,token):
-        from . import knowledge
-        knowledge.attach_samples(db,workspace)
+    def business_view(db,workspace,now,token=None):
+        from . import crm, knowledge
         state=view(workspace,token)
-        service.bind_booking_messages(db,workspace,state.messages)
-        from .contracts import DocumentView
-        state.documents=[DocumentView(**item) for item in knowledge.documents(db,workspace)]
-        state.uploads_left=max(0,knowledge.MAX_UPLOADS-sum(item.private for item in state.documents))
-        state.upload_attempts_left=max(0,knowledge.MAX_UPLOAD_ATTEMPTS-workspace.ingestion_attempts)
-        from . import crm
-        from .contracts import CRMConnectionView
-        events=list(repo_rows(db, Outbox, filters={'workspace_id': workspace.id}, order=lambda candidate: (candidate.revision,)))
-        current_connection=crm.latest_connection(db,workspace)
-        connection=crm.public_view(db,workspace,settings.bridge_secret,app.state.clock(),
-                                   connection=current_connection,events=events,provider=app.state.crm)
-        state.connection=CRMConnectionView(**connection) if connection else None
-        state.crm_available=crm.available(db,app.state.crm,app.state.clock())
+        documents=knowledge.documents(db,workspace)
         rows=list(repo_rows(db, Reservation, filters={'workspace_id': workspace.id}, order=lambda candidate: (candidate.starts_at,)))
         all_bookings=[BookingView(id=row.id,enquiry_id=row.enquiry_id,staff_id=row.staff_id,starts_at=row.starts_at,
                                  ends_at=row.ends_at,state=row.state,label=row.label) for row in rows]
@@ -211,16 +232,57 @@ def create_app(settings: Settings, engine=None, clock=None,assistant_provider=No
         state.requests=[RequestView(id=row.id,revision=row.revision,status=row.status,fields=row.fields,
                                     quote=row.quote,preferred_at=row.preferred_at,booking=bookings.get(row.id))
                         for row in repo_rows(db, Enquiry, filters={'workspace_id': workspace.id}, order=lambda candidate: (candidate.created_at, candidate.quote['revision'], candidate.id,))]
-        state.calendar_week_start=domain.week_start(app.state.clock().astimezone(ZoneInfo(workspace.timezone)).date())
+        today=now.astimezone(ZoneInfo(workspace.timezone)).date()
+        state.calendar_week_start=domain.week_start(today)
         state.calendar_first_week_start=state.calendar_week_start
         if state.calendar:
             state.calendar_first_week_start=min(state.calendar_week_start,domain.week_start(min(
                 row.starts_at.astimezone(ZoneInfo(workspace.timezone)).date() for row in state.calendar)))
-        state.calendar_last_week_start=domain.week_start(app.state.clock().astimezone(ZoneInfo(workspace.timezone)).date()+timedelta(days=29))
+        state.calendar_last_week_start=domain.week_start(today+timedelta(days=29))
         state.summary=Summary(requests_count=len(state.requests),awaiting_count=sum(row.status=='awaiting_review' for row in state.requests),
                               confirmed_count=sum(row.status=='confirmed' for row in state.requests),
                               booked_cents=sum(row.quote.cents for row in state.requests if row.status in {'confirmed','completed'}))
-        crm.apply_receipts(db,workspace,state,connection=current_connection,events=events,provider=app.state.crm)
+        provider=app.state.crm
+        if token is None:
+            from .mcp.business_reads import BusinessSnapshot, hubspot_readiness
+
+            current=crm.latest_connection(db,workspace) if provider.provider=='hubspot' else None
+            connection_state=None
+            if current and current.provider=='hubspot':
+                connection_state=current.state if crm.matches(current,provider) else 'needs_attention'
+            return BusinessSnapshot(
+                calendar=state.calendar,requests=state.requests,summary=state.summary,
+                calendar_week_start=state.calendar_week_start,calendar_first_week_start=state.calendar_first_week_start,
+                calendar_last_week_start=state.calendar_last_week_start,ready_guides_count=len(documents),
+                hubspot_status=hubspot_readiness(connection_state,workspace.crm_mode),
+            )
+        from .contracts import CRMConnectionView, DocumentView
+
+        state.documents=[DocumentView(**item) for item in documents]
+        state.uploads_left=max(0,knowledge.MAX_UPLOADS-sum(item.private for item in state.documents))
+        state.upload_attempts_left=max(0,knowledge.MAX_UPLOAD_ATTEMPTS-workspace.ingestion_attempts)
+        events=list(repo_rows(db, Outbox, filters={'workspace_id': workspace.id}, order=lambda row: (row.revision,)))
+        current_connection=crm.latest_connection(db,workspace)
+        connection=crm.public_view(db,workspace,settings.bridge_secret,now,
+                                   connection=current_connection,events=events,provider=provider)
+        state.connection=CRMConnectionView(**connection) if connection else None
+        state.crm_available=crm.available(db,provider,now)
+        crm.apply_receipts(db,workspace,state,connection=current_connection,events=events,provider=provider)
+        return state
+
+    def full_view(db,workspace,token):
+        from . import knowledge
+        now=app.state.clock()
+        knowledge.attach_samples(db,workspace)
+        state=business_view(db,workspace,now,token)
+        service.bind_booking_messages(db,workspace,state.messages)
+        if mcp_config:
+            from .mcp.authority import browser_state
+
+            state.mcp = McpSessionView.model_validate(
+                browser_state(db, workspace, now, mcp_config.relay_resource or mcp_config.resource,
+                              mcp_config.mounted_business_resource or mcp_config.business_resource),
+            )
         return state
 
     def cookie(response, token):
@@ -308,7 +370,22 @@ def create_app(settings: Settings, engine=None, clock=None,assistant_provider=No
         service.ensure_seeded(db,workspace,app.state.clock())
         return workspace,token
     app.state.authorize=authorize
+    app.state.business_view=business_view
     app.state.full_view=full_view
+    if mcp_config:
+        from .mcp.authority import register as register_mcp
+        from .mcp.oauth import install_oauth_routes
+
+        register_mcp(app)
+        install_oauth_routes(app)
+        if guides is not None:
+            from .mcp.mounted import mounted_transport
+
+            mcp_transport = mounted_transport(app, mcp_config, guides)
+    app.add_middleware(
+        Boundary, settings=settings, mcp_transport=mcp_transport,
+        direct_mcp=bool(mcp_config and mcp_config.verify_caller is not None),
+    )
 
     @app.get('/v1/availability',response_model=WeekView)
     def get_availability(request:Request,week:date|None=None,start:date|None=None,db=Depends(unit_of_work,scope='function')):
@@ -327,19 +404,25 @@ def create_app(settings: Settings, engine=None, clock=None,assistant_provider=No
                                   lambda:service.update_draft(db,workspace,fields,body.revision,app.state.clock()))
         return MutationView(state=full_view(db,workspace,token),**result)
 
+    def use_website_draft(body,request,db,operation,command):
+        workspace,token=authorize(request,db,body)
+        def apply():
+            if mcp_config:
+                from .mcp.authority import require_mcp_review
+
+                require_mcp_review(db, workspace)
+            return command(db,workspace,body.revision,app.state.clock())
+        result=service.idempotent(db,workspace,request.headers.get('idempotency-key'),operation,body.model_dump(mode='json'),
+                                  apply)
+        return MutationView(state=full_view(db,workspace,token),**result)
+
     @app.post('/v1/requests',response_model=MutationView)
     def send_request(body:SubmitCommand,request:Request,db=Depends(unit_of_work,scope='function')):
-        workspace,token=authorize(request,db,body)
-        result=service.idempotent(db,workspace,request.headers.get('idempotency-key'),'submit',body.model_dump(mode='json'),
-                                  lambda:service.submit_request(db,workspace,body.revision,app.state.clock()))
-        return MutationView(state=full_view(db,workspace,token),**result)
+        return use_website_draft(body,request,db,'submit',service.submit_request)
 
     @app.post('/v1/bookings',response_model=MutationView)
     def book_clean(body:SubmitCommand,request:Request,db=Depends(unit_of_work,scope='function')):
-        workspace,token=authorize(request,db,body)
-        result=service.idempotent(db,workspace,request.headers.get('idempotency-key'),'book',body.model_dump(mode='json'),
-                                  lambda:service.book_from_chat(db,workspace,body.revision,app.state.clock()))
-        return MutationView(state=full_view(db,workspace,token),**result)
+        return use_website_draft(body,request,db,'book',service.book_from_chat)
 
     @app.post('/v1/chat',response_model=MutationView)
     def send_chat(body:ChatCommand,request:Request,response:Response):

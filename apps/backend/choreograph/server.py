@@ -1,10 +1,13 @@
 def main(*,prepare_codex_knowledge=False):
+    from os import environ
+
     import uvicorn
 
     from .api import create_app
     from .composition import compose_ai
     from .crm_composition import compose_crm
     from .db import build_engine
+    from .mcp.configuration import configuration as mcp_configuration
     from .settings import load_local
     settings = load_local()
     engine = build_engine(settings)
@@ -26,7 +29,8 @@ def main(*,prepare_codex_knowledge=False):
             return
         runtime = compose_ai(settings, engine)
         crm_runtime = compose_crm(settings,engine)
-        app = create_app(settings, engine, ai_runtime=runtime,crm_provider=crm_runtime)
+        mcp_config = mcp_configuration(environ, settings.origin, local=True)
+        app = create_app(settings, engine, ai_runtime=runtime, crm_provider=crm_runtime, mcp_config=mcp_config)
         uvicorn.run(app, host="127.0.0.1", port=45861, access_log=False, log_level="critical")
     finally:
         try:

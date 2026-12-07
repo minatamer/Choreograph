@@ -2,8 +2,8 @@ export function approvedRoute(method: string, segments: string[]) {
   const route = segments.join('/');
   const uuid = '[0-9a-f-]{36}';
   const rules: Record<string, RegExp[]> = {
-    GET: [/^session$/, /^verification$/, /^availability$/, new RegExp(`^documents/${uuid}$`), new RegExp(`^documents/${uuid}/source$`),new RegExp(`^requests/${uuid}/availability$`)],
-    POST: [/^session$/, /^reset$/, /^chat$/, /^requests$/, /^bookings$/, /^documents$/, /^crm\/(connect|callback|setup|skip|consent|disconnect|finish)$/, new RegExp(`^requests/${uuid}/(approve|cancel|complete|reschedule)$`), new RegExp(`^calendar/${uuid}/clear$`)],
+    GET: [/^session$/, /^verification$/, /^availability$/, /^mcp\/status$/, /^mcp\/authorization\/[0-9a-f]{32}$/, new RegExp(`^mcp/business-review/${uuid}$`), new RegExp(`^documents/${uuid}$`), new RegExp(`^documents/${uuid}/source$`),new RegExp(`^requests/${uuid}/availability$`)],
+    POST: [/^session$/, /^reset$/, /^chat$/, /^requests$/, /^bookings$/, /^documents$/, /^mcp\/(consent|authorize|disconnect|review|business-review)$/, /^crm\/(connect|callback|setup|skip|consent|disconnect|finish)$/, new RegExp(`^requests/${uuid}/(approve|cancel|complete|reschedule)$`), new RegExp(`^calendar/${uuid}/clear$`)],
     PUT: [/^draft$/, new RegExp(`^documents/${uuid}$`)],
   };
   return (rules[method] ?? []).some(rule => rule.test(route));

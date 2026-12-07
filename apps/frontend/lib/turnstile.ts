@@ -1,4 +1,4 @@
-export type VerificationAction='workspace'|'assistant'|'documents';
+export type VerificationAction='workspace'|'assistant'|'documents'|'mcp';
 export interface TurnstileOptions{
  sitekey:string;action:VerificationAction;cData:string;size:'compact';theme:'light';language:'en';
  appearance:'interaction-only';retry:'never';'refresh-expired':'never';'refresh-timeout':'never';'response-field':false;
