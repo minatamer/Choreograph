@@ -3,7 +3,7 @@ import {Fragment,useEffect,useLayoutEffect,useRef,useState,type Dispatch,type Re
 import {money,duration,type SessionState,type Mutation,type RequestRecord} from '@/lib/api';
 import {conversationShortcuts,GUIDE_SHORTCUTS,isTourRequest,RESERVATION_SHORTCUT} from '@/lib/chat-questions';
 import {acceptedMessage,bookingMessageAnchors,conversationMessages,type PendingMessage} from '@/lib/chat-messages';
-import {Button,Badge,Arrow,Mark,Spinner} from './ui';
+import {ActionArrow,Button,Badge,Mark,Spinner} from './ui';
 import {WeekCalendar} from './week-calendar';
 import {BookingOutcome} from './booking-outcome';
 import {ChatSources} from './chat-sources';
@@ -13,23 +13,47 @@ import {useChatScroll} from './use-chat-scroll';
 import {ReplyText} from './reply-text';
 import {ChatReview,type TimeSelection} from './chat-review';
 import {ChatBookingManagement,type BookingAction} from './chat-booking-management';
+import {McpCustomerActivity,type McpCustomerActions} from './mcp-customer-activity';
 
 type Starter={title:string;text:string;icon:string;detail:string};
-type Props={state:SessionState;pending:boolean;text:string;setText:Dispatch<SetStateAction<string>>;welcome?:boolean;animateWelcome?:boolean;onWelcomeShown?:()=>void;onSend:(text:string)=>Promise<Mutation|SessionState|null>;onEdit:(fields:Record<string,unknown>)=>Promise<Mutation|SessionState|null>;onSubmit:(request?:RequestRecord)=>void;onBookingAction:BookingAction;onBusiness:()=>void;onTour:()=>void};
+type Props={state:SessionState;pending:boolean;text:string;setText:Dispatch<SetStateAction<string>>;welcome?:boolean;animateWelcome?:boolean;onWelcomeShown?:()=>void;onSend:(text:string)=>Promise<Mutation|SessionState|null>;onEdit:(fields:Record<string,unknown>)=>Promise<Mutation|SessionState|null>;onSubmit:(request?:RequestRecord)=>void;onBookingAction:BookingAction;onBusiness:()=>void;onTour:()=>void;linkedBooking?:string|null;mcpActions?:McpCustomerActions};
 
-export function ChatWorkspace({state,pending,text,setText,welcome=false,animateWelcome=false,onWelcomeShown,onSend,onEdit,onSubmit,onBookingAction,onBusiness,onTour}:Props){
+export function ChatWorkspace({state,pending,text,setText,welcome=false,animateWelcome=false,onWelcomeShown,onSend,onEdit,onSubmit,onBookingAction,onBusiness,onTour,linkedBooking,mcpActions}:Props){
  const [library,setLibrary]=useState<'questions'|'guides'|null>(null);
  const [sending,setSending]=useState<PendingMessage|null>(null);const sendingLock=useRef(false);
  const [selection,setSelection]=useState<TimeSelection|null>(null),[reviewRequest,setReviewRequest]=useState(0);
  const selectionLock=useRef(false),selectionSequence=useRef(0),reviewTarget=useRef<HTMLElement>(null);
  const messageKeys=useRef(new Map<string,string>());
  const composer=useRef<HTMLTextAreaElement>(null);const composing=useRef(false);
+ const mcpReviewTarget=useRef<HTMLElement>(null),revealedMcpReview=useRef<string|null>(null);
+ const linkedBookingTarget=useRef<HTMLDivElement>(null);
+ const locallyDecidedReview=useRef<string|null>(null),mcpReceipts=useRef(new Set<string>());
  const initialMessages=useRef(new Set(state.messages.map(message=>message.id)));
  const latestMessage=state.messages.at(-1);const reviewAnchor=reviewMessage(state.messages);
- const {pane,content,reveal}=useChatScroll(`${latestMessage?.id??''}:${sending?.key??''}`);
+ const bookingAnchors=bookingMessageAnchors(state.messages);
+ const hasLinkedBooking=Boolean(linkedBooking&&bookingAnchors.has(linkedBooking)&&state.requests.some(record=>record.id===linkedBooking&&record.booking));
+ const mcpReview=state.mcp?.review;
+ const linkedMcpReview=mcpActions?.linkedReview;
+ const receivedBooking=mcpReview?.status==='confirmed'&&mcpReview.request_id;
+ const receiptMessage=receivedBooking?state.messages.find(message=>message.request_id===receivedBooking&&message.cards.includes('booking'))?.id:null;
+ const lastChatActivity=state.messages.findLast(message=>!mcpReceipts.current.has(message.id)&&message.id!==receiptMessage);
+ const {pane,content,reveal}=useChatScroll(`${lastChatActivity?.id??''}:${sending?.key??''}`);
  const welcomeTarget=useRef<HTMLElement>(null);
  useLayoutEffect(()=>{if(welcome&&(!state.messages.length||animateWelcome)&&welcomeTarget.current)reveal.current(welcomeTarget.current);},[welcome,animateWelcome,state.messages.length,reveal]);
  useLayoutEffect(()=>{if(reviewRequest&&reviewTarget.current)reveal.current(reviewTarget.current);},[reviewRequest,reveal]);
+ useLayoutEffect(()=>{
+  if(!linkedMcpReview||linkedMcpReview!==mcpReview?.ref||linkedMcpReview===revealedMcpReview.current||!mcpReviewTarget.current)return;
+  revealedMcpReview.current=linkedMcpReview;reveal.current(mcpReviewTarget.current);
+ },[linkedMcpReview,mcpReview?.ref,reveal]);
+ useLayoutEffect(()=>{if(hasLinkedBooking&&linkedBookingTarget.current)reveal.current(linkedBookingTarget.current);},[linkedBooking,hasLinkedBooking,reveal]);
+ useLayoutEffect(()=>{
+  if(receiptMessage)mcpReceipts.current.add(receiptMessage);
+  if(!mcpReview||locallyDecidedReview.current!==mcpReview.ref||mcpReview.status==='pending_review')return;
+  locallyDecidedReview.current=null;
+  const receipt=receivedBooking?document.getElementById(`chat-booking-${receivedBooking}`):null;
+  const target=receipt??mcpReviewTarget.current;
+  if(target)reveal.current(target);
+ },[mcpReview,receivedBooking,receiptMessage,reveal]);
  useLayoutEffect(()=>()=>{selectionSequence.current++;},[]);
  useLayoutEffect(()=>{const node=composer.current;if(!node)return;let width=0;const size=()=>{node.style.height='auto';node.style.height=Math.min(96,Math.max(44,node.scrollHeight))+'px';};size();const observer=new ResizeObserver(entries=>{const next=entries[0].contentRect.width;if(Math.abs(next-width)>.5){width=next;size();}});observer.observe(node);return()=>observer.disconnect();},[text]);
  const starters=[
@@ -60,15 +84,18 @@ export function ChatWorkspace({state,pending,text,setText,welcome=false,animateW
   finally{if(id===selectionSequence.current)selectionLock.current=false;}
  }
  const busy=pending||!!sending||selection?.status==='saving';
- const bookingReview=<ChatReview state={state} pending={busy} onSubmit={onSubmit} selection={selection} anchor={reviewTarget}/>;
+ const mcpOwnsDraft=mcpReview&&['pending_review','stale','expired'].includes(mcpReview.status)&&state.quote&&state.draft.preferred_at&&
+  Date.parse(state.draft.preferred_at)===Date.parse(mcpReview.start)&&state.quote.cents===mcpReview.quote.cents&&
+  state.quote.minutes===mcpReview.quote.minutes&&state.quote.items.map(item=>item.name).join('|')===mcpReview.quote.items.map(item=>item.name).join('|');
+ const bookingReview=(!mcpOwnsDraft||selection)&&<ChatReview state={state} pending={busy} onSubmit={onSubmit} selection={selection} anchor={reviewTarget}/>;
  const hasCalendar=latestMessage?.cards.includes('reserve')||latestMessage?.cards.includes('week')&&state.quote||latestMessage?.cards.includes('clarify')&&!state.quote&&!!state.scenario.requested_date;
  const shortcuts=conversationShortcuts(state);
- const bookingAnchors=bookingMessageAnchors(state.messages);
  const managementAnchors=new Map<string,string>();
  for(const message of state.messages)if(message.request_id&&(message.cards.includes('manage')||message.cards.includes('booking')))managementAnchors.set(message.request_id,message.id);
  return <><div className={`chat-layout customer-conversation ${state.messages.length?'has-messages':''}`}><section className="chat-column" aria-label="Juniper conversation">
   <header className="conversation-intro" data-tour="assistant"><span className="assistant-orb" aria-hidden="true"><Mark/></span><div><h1>Juniper’s front desk</h1><p>Questions, quotes & bookings</p></div><button type="button" className="guide-shelf-toggle" onClick={()=>setLibrary('guides')}>{state.documents.length} documents <span aria-hidden="true">↗</span></button></header>
-  <div ref={pane} className="conversation-scroll" role="region" aria-label="Conversation history" tabIndex={0}><div ref={content} className="conversation-content">
+  {linkedBooking&&!hasLinkedBooking&&<p role="status" className="mcp-review-notice">This booking is unavailable in the open demo.</p>}
+  <div ref={pane} className="conversation-scroll glass-scrollbar" role="region" aria-label="Conversation history" tabIndex={0}><div ref={content} className="conversation-content">
   <div className="chat-messages" aria-live="polite" aria-relevant="additions">
    {welcome&&<ChatWelcome starters={starters} busy={busy} animate={animateWelcome} onShown={onWelcomeShown} onSend={value=>void send(value)} anchor={welcomeTarget}/>}
    {conversationMessages(state.messages,sending,messageKeys.current).map(({key,message})=>{const booking=message.request_id?state.requests.find(record=>record.id===message.request_id):undefined;return <Fragment key={key}><article className={`chat-message ${message.role} ${initialMessages.current.has(message.id)?'history-message':'new-message'}`} aria-label={message.role==='user'?'Your message':'Juniper reply'}>
@@ -80,18 +107,20 @@ export function ChatWorkspace({state,pending,text,setText,welcome=false,animateW
      </>}
     </div>
    </article>{booking&&message.cards.includes('manage')&&managementAnchors.get(booking.id)===message.id&&<ChatBookingManagement state={state} record={booking} pending={busy} onAction={onBookingAction}/>} {message.id===latestMessage?.id&&hasCalendar&&<div className="chat-calendar"><WeekCalendar key={message.id} rolling state={state} pending={busy} initialDate={message.requested_date??state.scenario.requested_date??undefined} initialPeriod={message.requested_period??undefined} onSelect={start=>void selectTime(start)} onReply={reply=>void send(reply)}/></div>}{message.id===reviewAnchor&&bookingReview}
-   {booking?.booking&&bookingAnchors.get(booking.id)===message.id&&<div className="chat-booking-result"><BookingOutcome request={booking} zone={state.timezone}/>{managementAnchors.get(booking.id)===message.id&&<ChatBookingManagement compact state={state} record={booking} pending={busy} onAction={onBookingAction}/>}<aside className="business-booking-nudge" aria-label="Explore the business view"><p>Take a look from the business side.</p><button type="button" aria-label="View booking in Business view" onClick={onBusiness}>Business view <span aria-hidden="true">↗</span></button></aside></div>}
+   {booking?.booking&&bookingAnchors.get(booking.id)===message.id&&<div ref={booking.id===linkedBooking?linkedBookingTarget:undefined} id={`chat-booking-${booking.id}`} className="chat-booking-result" tabIndex={-1}><BookingOutcome request={booking} zone={state.timezone}/>{managementAnchors.get(booking.id)===message.id&&<ChatBookingManagement compact state={state} record={booking} pending={busy} onAction={onBookingAction}/>}<aside className="business-booking-nudge" aria-label="Explore the business view"><p>Take a look from the business side.</p><button type="button" aria-label="View booking in Business view" onClick={onBusiness}>Business view <span aria-hidden="true">↗</span></button></aside></div>}
    </Fragment>;})}
    {sending&&<div className="assistant-working" role="status"><span className="assistant-orb" aria-hidden="true"><Mark/></span><Spinner/><span>Juniper is working on it</span></div>}
    {!reviewAnchor&&bookingReview}
-  </div></div></div>
+  </div>{mcpActions&&<McpCustomerActivity session={state} pending={busy} reviewAnchor={mcpReviewTarget} actions={{...mcpActions,onDecision:(reference,decision)=>{
+    locallyDecidedReview.current=reference;return mcpActions.onDecision(reference,decision);
+  }}}/>}</div></div>
   <div className="chat-compose-area">
    <div className="conversation-suggestions" data-tour="questions" role="group" aria-label="Suggested replies">
     <button type="button" className="reservation-shortcut" disabled={busy} onClick={()=>void send(RESERVATION_SHORTCUT.text)}>{RESERVATION_SHORTCUT.label}<span aria-hidden="true">↗</span></button><div>{shortcuts.map(choice=><button type="button" key={choice.text} disabled={busy} onClick={()=>void send(choice.text)}>{choice.label}<span aria-hidden="true">↗</span></button>)}</div><button type="button" className="more-questions" aria-label="More questions" disabled={busy} onClick={()=>setLibrary('questions')}>＋</button>
    </div>
    <form className="composer glass" data-tour="composer" onSubmit={event=>{event.preventDefault();void send();}}>
-    <label className="sr-only" htmlFor="enquiry">Ask Juniper</label><textarea id="enquiry" ref={composer} value={text} maxLength={1200} placeholder="Message Juniper…" rows={1} disabled={busy} onChange={event=>setText(event.target.value)} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing&&!composing.current){event.preventDefault();void send();}}}/>
-    <Button type="submit" className="composer-send" aria-label="Send message" title="Send message (Enter)" disabled={busy||!text.trim()} busy={busy}><Arrow direction="up"/></Button>
+    <label className="sr-only" htmlFor="enquiry">Ask Juniper</label><textarea id="enquiry" className="glass-scrollbar" ref={composer} value={text} maxLength={1200} placeholder="Message Juniper…" rows={1} disabled={busy} onChange={event=>setText(event.target.value)} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing&&!composing.current){event.preventDefault();void send();}}}/>
+    <Button type="submit" className="composer-send" aria-label="Send message" title="Send message (Enter)" disabled={busy||!text.trim()} busy={busy}><ActionArrow direction="up"/></Button>
    </form>
   </div>
  </section></div>{library&&<ConversationLibrary kind={library} documents={state.documents} onClose={()=>setLibrary(null)} onQuestion={question=>{setLibrary(null);void send(question);}} onTour={()=>{setLibrary(null);onTour();}}/>}</>;

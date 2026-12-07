@@ -1,0 +1,23 @@
+.panel {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px 24px;
+ padding: 18px 22px;
+ border: 1px solid var(--color-border-glass);
+ border-radius: 22px;
+ background: var(--color-surface-glass);
+ box-shadow: var(--material-rim);
+ overflow-wrap: anywhere;
+}
+
+.panel h2 {font-size: 19px}
+.panel p {margin-top: 4px; color: var(--color-text-secondary); font-size: 14px}
+.statusActions {display: flex; flex-wrap: wrap; align-items: center; gap: 8px}
+.summary {margin-bottom: 10px}
+.comparison {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 8px; margin-bottom: 12px}
+
+@media (max-width: 550px) {
+ .panel {padding: 15px 16px}
+}

@@ -8,11 +8,12 @@ import {WeekCalendar} from './week-calendar';
 import {requestTone} from '@/lib/appointment-status';
 import {BookingActionDialog} from './booking-action-dialog';
 type Action=(record:RequestRecord,action:string,fields?:Record<string,unknown>)=>Promise<Mutation|SessionState|null>;
-function RequestReview({record,state,pending,onAction}:{record:RequestRecord;state:SessionState;pending:boolean;onAction:Action}){
+function RequestReview({record,state,pending,onAction,linked}:{record:RequestRecord;state:SessionState;pending:boolean;onAction:Action;linked:boolean}){
   const [staff,setStaff]=useState('');const [reviewed,setReviewed]=useState(false);const [changing,setChanging]=useState(false);const [candidate,setCandidate]=useState<string|null>(null);
   const [confirmation,setConfirmation]=useState<{action:'cancel'|'complete';record:RequestRecord}|null>(null);
   const opener=useRef<HTMLElement|null>(null),card=useRef<HTMLElement|null>(null);
   useEffect(()=>{setReviewed(false);setChanging(false);setCandidate(null);setConfirmation(null);},[record.revision]);
+  useEffect(()=>{if(linked){card.current?.focus({preventScroll:true});card.current?.scrollIntoView({block:'center'});}},[linked]);
   const confirmed=record.status==='confirmed',awaiting=record.status==='awaiting_review';
   const labels={awaiting_review:'Awaiting review',confirmed:'Confirmed',cancelled:'Cancelled',completed:'Completed'};
   function act(action:string){void onAction(record,action,{staff_id:staff||null,...(candidate?{preferred_at:candidate}:{})});}
@@ -26,6 +27,6 @@ function RequestReview({record,state,pending,onAction}:{record:RequestRecord;sta
     <AnimatePresence>{confirmation&&<BookingActionDialog key={confirmation.action} record={confirmation.record} zone={state.timezone} action={confirmation.action} pending={pending} opener={opener.current} fallbackFocus={card.current} onClose={()=>setConfirmation(null)} onConfirm={()=>onAction(confirmation.record,confirmation.action)}/>}</AnimatePresence>
   </article>;
 }
-export function BusinessReview({state,pending,onAction}:{state:SessionState;pending:boolean;onAction:Action}){
-  return <section id="booking-requests" tabIndex={-1} className="business-queue" data-tour="review" aria-label="Booking requests"><div className="queue-title"><h2>Your bookings, together.</h2><span>{state.summary.awaiting_count} to review</span></div>{!state.requests.length?<div className="business-empty"><span aria-hidden="true">✓</span><div><h3>You’re all caught up.</h3><p>Book a clean in Customer view. Its details will appear here.</p></div></div>:state.requests.map(record=><RequestReview key={record.id} record={record} state={state} pending={pending} onAction={onAction}/>)}</section>;
+export function BusinessReview({state,pending,onAction,linkedRequest}:{state:SessionState;pending:boolean;onAction:Action;linkedRequest?:string|null}){
+  return <section id="booking-requests" tabIndex={-1} className="business-queue" data-tour="review" aria-label="Booking requests"><div className="queue-title"><h2>Your bookings, together.</h2><span>{state.summary.awaiting_count} to review</span></div>{linkedRequest&&!state.requests.some(record=>record.id===linkedRequest)&&<p role="status">This request is unavailable in the open demo.</p>}{!state.requests.length?<div className="business-empty"><span aria-hidden="true">✓</span><div><h3>You’re all caught up.</h3><p>Book a clean in Customer view. Its details will appear here.</p></div></div>:state.requests.map(record=><RequestReview key={record.id} record={record} state={state} pending={pending} onAction={onAction} linked={record.id===linkedRequest}/>)}</section>;
 }

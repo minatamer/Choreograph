@@ -3,7 +3,7 @@
 .review-selection-status{display:flex;align-items:center;gap:12px;min-height:86px;color:#526b88}.review-selection-status p{margin:0;font-size:13px;line-height:1.6}.review-selection-status[role="alert"]{color:#b3261e}.review-selection-status .loading-spinner{flex-shrink:0;color:#1967d2}
 .customer-workspace{position:fixed;inset-inline:0;top:var(--workspace-top,0);height:var(--workspace-height,100dvh);display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;padding-bottom:env(safe-area-inset-bottom);isolation:isolate}
 .customer-workspace .workspace-page.customer-page{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;width:100%;height:100%;max-width:1400px;margin:0 auto;padding:14px 24px 8px;overflow:hidden}
-.customer-workspace .workspace-loading{flex:1;min-height:0}.customer-workspace .error-banner{flex-shrink:0;max-height:25%;overflow:auto;font-size:12px;padding:10px 14px;margin:0}
+.customer-workspace .error-banner{flex-shrink:0;max-height:25%;overflow:auto;font-size:12px;padding:10px 14px;margin:0}
 .customer-workspace .customer-conversation.chat-layout{display:grid;flex:1;grid-template-columns:minmax(0,1fr);align-items:stretch;min-width:0;min-height:0;width:100%;max-width:1160px;margin:0 auto;gap:16px;overflow:hidden}
 .customer-workspace .customer-conversation.chat-layout.source-open{grid-template-columns:minmax(0,1fr) minmax(320px,40%);max-width:1360px}
 .customer-workspace .customer-conversation .chat-column{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;border:1px solid #ffffffc4;border-radius:26px;background:transparent;box-shadow:0 16px 44px -24px #304b775c,0 0 0 1px #91a7c524,var(--material-rim);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);overflow:hidden}
@@ -11,7 +11,7 @@
 .customer-workspace .customer-conversation .conversation-intro>.assistant-orb{width:34px;height:34px;grid-row:auto;background:transparent}.customer-workspace .conversation-intro .brand-mark{width:22px;height:22px}
 .customer-workspace .customer-conversation .conversation-intro h1{font-size:18px;line-height:1.2;margin:0;letter-spacing:-.025em}.customer-workspace .customer-conversation .conversation-intro p{display:block;font-size:11px;line-height:1.5;margin-top:3px;color:#72839a}
 .customer-workspace .customer-conversation .guide-shelf-toggle{flex-shrink:0;grid-column:auto;justify-self:auto;margin-left:auto;gap:8px;font-size:11px;padding:8px 0}
-.conversation-scroll{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#b4c8e3 transparent}.conversation-scroll:focus-visible{outline:2px solid #a5c3e8;outline-offset:-3px}
+.conversation-scroll{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;overflow-anchor:none}.conversation-scroll:focus-visible{outline:2px solid #a5c3e8;outline-offset:-3px}
 .customer-conversation.has-messages .conversation-content{justify-content:flex-start}
 .conversation-content{padding:22px 24px 16px;min-height:100%;display:flex;flex-direction:column;justify-content:flex-end}
 .customer-workspace .customer-conversation .chat-messages{min-height:0;padding:0;gap:20px}.customer-workspace .customer-conversation .chat-message{gap:10px}.customer-workspace .customer-conversation .message-text{font-size:14px;line-height:1.65}
@@ -57,3 +57,16 @@
 .customer-workspace .business-booking-nudge{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:12px 14px;border:1px solid #ffffff9c;border-radius:16px;background:transparent;box-shadow:var(--material-rim)}
 .business-booking-nudge p{flex:1 1 180px;margin:0;font-size:12px;line-height:1.5;color:#63758c}
 .business-booking-nudge button{flex-shrink:0;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:6px;padding:4px 0;background:transparent;color:#1967d2;font-size:12px}
+.mcp-customer-results{display:grid;gap:12px}
+.mcp-activity .card-heading{gap:8px;flex-wrap:wrap}
+.mcp-guide-results{display:grid;gap:12px;min-width:0}
+.mcp-guide-results>div+div,.mcp-appointment-days>li+li{border-top:1px solid var(--line,#d8e2f0);padding-top:10px}
+.mcp-guide-results blockquote{margin:0 0 4px;overflow-wrap:anywhere}
+.mcp-guide-results .mcp-source-open{padding-inline:0;min-height:44px;flex-wrap:wrap;text-align:left}
+.mcp-source-open small,.mcp-appointment-days span,.mcp-appointment-days ul{color:var(--muted,#566984)}
+.mcp-appointment-days,.mcp-appointment-days ul{margin:0;padding:0;list-style:none}
+.mcp-appointment-days{display:grid;gap:8px;min-width:0}
+.mcp-appointment-days>li{display:grid;grid-template-columns:minmax(110px,.75fr) minmax(0,1fr);gap:8px;align-items:baseline}
+.mcp-review-actions{flex-wrap:wrap;gap:8px}
+.mcp-review-notice{margin:0;color:var(--muted,#566984);font-size:13px}
+@media(max-width:420px){.mcp-appointment-days>li{grid-template-columns:1fr;gap:2px}}

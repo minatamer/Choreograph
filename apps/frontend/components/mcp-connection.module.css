@@ -1,0 +1,356 @@
+.copyField {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-action-primary) 16%, white);
+  border-radius: 19px;
+  background: linear-gradient(125deg, var(--color-action-subtle), var(--color-selection-surface));
+  box-shadow: var(--material-rim);
+}
+
+.copyLabel {
+  color: var(--color-text-brand);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.copyRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 5px 4px 12px;
+  border: 1px solid var(--material-edge);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-background-surface) 80%, transparent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-action-primary) 8%, transparent);
+}
+
+.copyRow .copyButton {
+  min-inline-size: 142px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+.copyButtonLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  animation: textArrive .2s ease-out both;
+}
+
+.copyButtonLabel[data-copied='true'] path {
+  stroke-dasharray: 1;
+  animation: checkDraw .28s .05s ease-out both;
+}
+
+.selectable {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+  color: var(--color-action-hover);
+  font-size: 14px;
+}
+
+.copyFallback {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(650px, 100%);
+  max-height: min(800px, calc(100dvh - 48px));
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--material-edge);
+  background: var(--material-regular);
+  box-shadow: var(--material-shadow), var(--material-rim);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  backdrop-filter: blur(24px) saturate(1.2);
+}
+
+.dialogHeader {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 24px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-action-primary) 12%, var(--color-border-glass));
+  background: linear-gradient(115deg, var(--material-edge), color-mix(in srgb, var(--blue-100) 65%, transparent));
+}
+
+.dialogHeader h2 {
+  font-size: clamp(22px, 4vw, 32px);
+}
+
+.dialogHeader :global(.button) { min-height: 44px; }
+
+.dialogBody {
+  display: grid;
+  gap: 14px;
+  min-height: 0;
+  padding: 18px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 18px;
+}
+
+.connection {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-action-primary) 14%, var(--color-border-glass));
+  border-radius: 17px;
+  background: linear-gradient(115deg, var(--color-action-subtle), var(--material-edge) 82%);
+  box-shadow: var(--material-rim);
+}
+
+.connectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.connectionHeading h3 { font-size: 14px; }
+
+.connectionHeading :global(.button) {
+  min-height: 44px;
+  padding: 8px 13px;
+}
+
+.connectionHeading .checkButton {
+  min-inline-size: 144px;
+  color: var(--color-action-hover);
+}
+
+.connectionSummary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.connectionState {
+  margin-top: 3px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.connectionState > span {
+  display: inline-block;
+  animation: textArrive .24s ease-out both;
+}
+
+.connectionSignal {
+  position: relative;
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border: 1px solid var(--color-border-glass);
+  border-radius: 13px;
+  color: var(--color-action-primary);
+  background: var(--material-clear);
+  box-shadow: var(--material-rim), 0 3px 10px color-mix(in srgb, var(--color-action-primary) 12%, transparent);
+  animation: signalArrive .28s cubic-bezier(.2,.8,.25,1) both;
+}
+
+.connectionSignal::before {
+  position: absolute;
+  inset: 3px;
+  border: 1px solid currentColor;
+  border-radius: inherit;
+  opacity: 0;
+  content: '';
+  pointer-events: none;
+}
+
+.connectionSignal[data-phase='waiting']::before {
+  animation: signalRipple 1.75s .15s ease-out infinite;
+}
+
+.connectionSignal:is([data-phase='checking'], [data-phase='disconnecting']) svg {
+  animation: signalSpin .78s linear infinite;
+}
+
+.connectionSignal:is([data-phase='connected'], [data-phase='verified']) {
+  color: var(--color-status-confirmed);
+  background: var(--color-status-confirmed-surface);
+}
+
+.connectionSignal:is([data-phase='connected'], [data-phase='verified']) path {
+  stroke-dasharray: 1;
+  animation: checkDraw .35s .07s ease-out both;
+}
+
+.connectionSignal:is([data-phase='verified'], [data-phase='error'])::before {
+  animation: signalRipple .62s .08s ease-out both;
+}
+
+.connectionSignal[data-phase='error'] {
+  color: var(--color-status-occupied);
+  background: var(--color-status-occupied-surface);
+}
+
+.connectionSignal[data-phase='disconnected'] {
+  color: var(--color-text-secondary);
+}
+
+@keyframes textArrive {
+  from {opacity: 0; transform: translateY(3px)}
+  to {opacity: 1; transform: translateY(0)}
+}
+
+@keyframes signalArrive {
+  from {opacity: .55; transform: scale(.86)}
+  to {opacity: 1; transform: scale(1)}
+}
+
+@keyframes signalRipple {
+  from {opacity: .48; transform: scale(.84)}
+  72%, to {opacity: 0; transform: scale(1.35)}
+}
+
+@keyframes signalSpin {
+  to {transform: rotate(360deg)}
+}
+
+@keyframes checkDraw {
+  from {stroke-dashoffset: 1}
+  to {stroke-dashoffset: 0}
+}
+
+.grants {
+  display: grid;
+  margin: 0;
+  padding: 4px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-action-primary) 12%, transparent);
+  list-style: none;
+}
+
+.grants li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-block: 4px;
+}
+
+.grants li + li {
+  border-top: 1px solid color-mix(in srgb, var(--color-action-primary) 12%, transparent);
+}
+
+.grantPermission {
+  display: block;
+}
+
+.grants :global(.button) {
+  min-height: 44px;
+  padding: 8px 13px;
+}
+
+.setup {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.guides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.guide {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-action-primary) 13%, var(--color-border-glass));
+  border-radius: 16px;
+  background: var(--material-regular);
+  box-shadow: 0 4px 14px -9px color-mix(in srgb, var(--color-action-primary) 30%, transparent), var(--material-rim);
+}
+
+.guideHeading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.guideMark {
+  display: grid;
+  flex: 0 0 38px;
+  place-items: center;
+  inline-size: 38px;
+  block-size: 38px;
+  border: 1px solid var(--color-border-glass);
+  border-radius: 12px;
+  background: var(--material-clear);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-action-primary) 11%, transparent), var(--material-rim);
+}
+
+.guide ol {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.guide li::marker {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.dialogNote {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.error {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-status-occupied-surface);
+  color: var(--color-status-occupied);
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .dialog {
+    max-height: min(800px, calc(100dvh - 32px));
+  }
+  .dialogHeader, .dialogBody {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-width: 500px) {
+  .guides {grid-template-columns: minmax(0, 1fr)}
+}
+
+@media (max-width: 410px) {
+  .copyRow {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+  }
+
+  .selectable {padding-inline: 4px}
+  .connectionSummary {flex-basis: 100%}
+}

@@ -5,6 +5,7 @@ import {createRequire} from 'node:module';
 import ts from 'typescript';
 import * as questions from '../apps/frontend/lib/chat-questions.ts';
 import * as timezone from '../apps/frontend/lib/timezone.ts';
+import * as chatMessages from '../apps/frontend/lib/chat-messages.ts';
 import {reviewMessage} from '../apps/frontend/lib/chat-sources.ts';
 
 const require=createRequire(import.meta.url),jsx=require('react/jsx-runtime'),noop=()=>null;
@@ -24,27 +25,32 @@ const state={workspace_id:'fixture',revision:2,timezone:'Africa/Cairo',quote:{ce
  messages:[{id:'quote',role:'assistant',text:'Quote',cards:['quote'],claims:[]},{id:'times',role:'assistant',text:'Choose a time',cards:['reserve'],claims:[]}]};
 const chatCode=compile('../apps/frontend/components/chat-workspace.tsx'),reviewCode=compile('../apps/frontend/components/chat-review.tsx');
 
-function chat({pending=false}={}){
- const slots=[],effects=[],saved=[],revealed=[],submissions=[];let index=0,tree,current=state,resolve,reject,sets=0;
+function chat({pending=false,initialState=state,linkedBooking}={}){
+ const slots=[],effects=[],saved=[],revealed=[],submissions=[];let index=0,tree,current=initialState,resolve,reject,sets=0;
  const response=new Promise((yes,no)=>{resolve=yes;reject=no;});
  function Review(){}
- const target={isConnected:true},reveal={current:node=>revealed.push(node)};
+ const target={isConnected:true},bookingTarget={isConnected:true},reveal={current:node=>revealed.push(node)};
  const deps={react:{Fragment:Symbol.for('react.fragment'),useState:initial=>{const n=index++;slots[n]??={value:initial};
   return [slots[n].value,update=>{sets++;slots[n].value=typeof update==='function'?update(slots[n].value):update;}];},
   useRef:initial=>{const n=index++;slots[n]??={current:initial};return slots[n];},
   useLayoutEffect:(callback,next)=>{const n=index++;if(!slots[n]||next.some((value,j)=>!Object.is(value,slots[n].deps[j]))){const old=slots[n];slots[n]={deps:next,cleanup:old?.cleanup};effects.push(()=>{old?.cleanup?.();slots[n].cleanup=callback();});}}},
   'react/jsx-runtime':jsx,'@/lib/api':api,'@/lib/chat-questions':questions,
-  '@/lib/chat-messages':{acceptedMessage:noop,bookingMessageAnchors:()=>new Map(),conversationMessages:messages=>messages.map(message=>({key:message.id,message}))},
-  './ui':{Button:noop,Badge:noop,Arrow:noop,Mark:noop,Spinner:noop},'./week-calendar':{WeekCalendar:function Calendar(){}},
+  '@/lib/chat-messages':chatMessages,
+  './ui':{ActionArrow:noop,Button:noop,Badge:noop,Mark:noop,Spinner:noop},'./week-calendar':{WeekCalendar:function Calendar(){}},
   './booking-outcome':{BookingOutcome:noop},'./chat-sources':{ChatSources:noop},'@/lib/chat-sources':{reviewMessage},
   './conversation-library':{ConversationLibrary:noop},'./use-chat-scroll':{useChatScroll:()=>({pane:{current:null},content:{current:null},reveal})},
-  './reply-text':{ReplyText:noop},'./chat-review':{ChatReview:Review},'./chat-booking-management':{ChatBookingManagement:noop}};
+  './reply-text':{ReplyText:noop},'./chat-review':{ChatReview:Review},'./chat-booking-management':{ChatBookingManagement:noop},
+  './mcp-customer-activity':{McpCustomerActivity:noop}};
  const Component=new Function('require','exports',chatCode+'\nreturn ChatWorkspace;')(name=>{assert.ok(name in deps);return deps[name];},{});
- function render(){index=0;tree=Component({state:current,pending,text:'Unsent question',setText:noop,onSend:noop,
+ function render(){index=0;tree=Component({state:current,pending,linkedBooking,text:'Unsent question',setText:noop,onSend:noop,
   onEdit:fields=>{saved.push(fields);return response;},onSubmit:value=>submissions.push(value),onBookingAction:noop,onBusiness:noop,onTour:noop});
-  find(tree,node=>node.type===Review).props.anchor.current=target;for(const effect of effects.splice(0))effect();}
+  find(tree,node=>node.type===Review).props.anchor.current=target;
+  const booking=find(tree,node=>node.props?.id===`chat-booking-${linkedBooking}`);
+  if(booking?.props.ref)booking.props.ref.current=bookingTarget;
+  for(const effect of effects.splice(0))effect();}
  render();
- return {saved,revealed,submissions,render,target,review:()=>find(tree,node=>node.type===Review),
+ return {saved,revealed,submissions,render,target,bookingTarget,review:()=>find(tree,node=>node.type===Review),
+  bookingNotice:()=>find(tree,node=>node.props?.className==='mcp-review-notice'),
   choose:start=>find(tree,node=>node.props?.rolling===true).props.onSelect(start),sets:()=>sets,
   settle:async(next={...state,revision:3,draft:{...state.draft,preferred_at:time}})=>{
    if(next){current=next;resolve({state:next});}else resolve(null);for(let n=0;n<5;n++)await Promise.resolve();render();},
@@ -79,6 +85,19 @@ test('reservation review anchors to its own calendar rather than an older quote'
  assert.equal(reviewMessage([...state.messages,{id:'guide',role:'assistant',cards:['sources']}]),'times');
 });
 
+test('a customer booking link reveals only the matching receipt from the active workspace',()=>{
+ const ids=['550e8400-e29b-41d4-a716-446655440000','550e8400-e29b-41d4-a716-446655440001'];
+ const requests=ids.map(id=>({id,booking:{id},status:'confirmed'}));
+ const initialState={...state,requests,messages:[...state.messages,...ids.map((id,index)=>({
+  role:'assistant',id:`receipt-${index}`,request_id:id,cards:['booking'],claims:[],text:'Booked',
+ }))]};
+ const current=chat({initialState,linkedBooking:ids[1]});current.render();
+ assert.deepEqual(current.revealed,[current.bookingTarget]);assert.equal(current.bookingNotice(),undefined);
+ assert.deepEqual(current.submissions,[]);current.unmount();
+ const other=chat({initialState,linkedBooking:'550e8400-e29b-41d4-a716-446655440002'});
+ assert.deepEqual(other.revealed,[]);assert.equal(other.bookingNotice().props.role,'status');other.unmount();
+});
+
 function review(selection,preferred=null){
  const deps={react:{useState:()=>[null,noop]},'react/jsx-runtime':jsx,'@/lib/api':api,'@/lib/timezone':{utcOffset},
   './ui':{Badge:noop,Button:function Button(){},Spinner:function Spinner(){}}};
@@ -96,4 +115,52 @@ test('actual review card has an announced spinner while saving and no approval c
  const ready=review(null,time);assert.equal(ready.props['aria-busy'],undefined);
  assert.equal(find(ready,node=>node.type==='input').props.checked,false);
  assert.equal(find(ready,node=>node.props?.children==='Book this clean').props.disabled,true);
+});
+
+const mcpReviewCode=compile('../apps/frontend/components/mcp-customer-activity.tsx');
+function mcpReview({pending=false,revision=state.revision,status='pending_review'}={}){
+ const calls=[],slots=[];
+ let index=0,finish;
+ const response=new Promise(resolve=>{finish=resolve;});
+ const deps={react:{
+  useState:initial=>{const slot=index++;slots[slot]??={value:initial};return [slots[slot].value,next=>{slots[slot].value=next;}];},
+  useRef:initial=>{const slot=index++;slots[slot]??={current:initial};return slots[slot];},
+ },'react/jsx-runtime':jsx,'motion/react':{},'@/lib/api':api,'@/lib/timezone':{utcOffset},
+ './guide-reader-dialog':{},'./ui':{Badge:noop,Button:function Button(){}}};
+ const Component=new Function('require','exports',mcpReviewCode+'\nreturn ReviewCard;')(name=>deps[name],{});
+ const props={session:state,pending,anchor:{current:null},
+  review:{ref:'test-review',revision,status,quote:state.quote,start:time,end:'2026-10-27T09:30:00Z'},
+  actions:{onDecision:(...args)=>{calls.push(args);return response;},onRefresh:()=>assert.fail('Successful approval needs no status retry')},
+ };
+ return {calls,finish,render:()=>{index=0;return Component(props);}};
+}
+
+test('MCP review books once with the explicit button and no extra checkbox',async()=>{
+ const review=mcpReview(),tree=review.render();
+ const book=node=>node.props?.children==='Book this clean';
+ assert.equal(find(tree,node=>node.type==='input'),undefined);
+ const button=find(tree,book);
+ assert.equal(button.props.disabled,false);
+ assert.deepEqual(review.calls,[]);
+ button.props.onClick();
+ button.props.onClick();
+ assert.deepEqual(review.calls,[['test-review','confirm']]);
+ assert.equal(find(review.render(),book).props.disabled,true);
+ review.finish(true);
+ await Promise.resolve();
+ assert.deepEqual(review.calls,[['test-review','confirm']]);
+});
+
+test('MCP review still prevents confirmation while pending, stale or expired',()=>{
+ const pending=mcpReview({pending:true});
+ const button=find(pending.render(),node=>node.props?.children==='Book this clean');
+ assert.equal(button.props.disabled,true);
+ button.props.onClick();
+ assert.deepEqual(pending.calls,[]);
+
+ for(const fields of [{revision:state.revision-1},{status:'expired'}]){
+  const stale=mcpReview(fields);
+  assert.equal(find(stale.render(),node=>node.props?.children==='Book this clean'),undefined);
+  assert.deepEqual(stale.calls,[]);
+ }
 });

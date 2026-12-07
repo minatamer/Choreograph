@@ -1,5 +1,5 @@
 'use client';
-import {useRef,useState} from 'react';
+import {useRef,useState,type Ref} from 'react';
 import {AnimatePresence} from 'motion/react';
 import {ConfirmationDialog} from './confirmation-dialog';
 import {Mark} from './ui';
@@ -11,6 +11,9 @@ export function ResetDemo({onReset,disabled=false,quiet=false,onDialogOpen}:{onR
 export function PoweredBy({compact=false}:{compact?:boolean}){
  return <a className="powered-by" href="/" aria-label="Powered by Choreograph" title="Powered by Choreograph"><span className={compact?'sr-only':''}>Powered by</span><Mark/><span className={compact?'sr-only':''}>choreograph</span></a>;
 }
-export function CustomerFooter({onReset,onPerspective,ready}:{onReset:()=>Promise<boolean>;onPerspective:(business:boolean)=>void;ready:boolean}){
- return <footer className="customer-toolbar"><PoweredBy/><div className="workspace-controls"><ResetDemo onReset={onReset} disabled={!ready}/><ViewSwitch business={false} onChange={onPerspective}/></div></footer>;
+export function CustomerFooter({onReset,onPerspective,ready,mcp}:{onReset:()=>Promise<boolean>;onPerspective:(business:boolean)=>void;ready:boolean;mcp?:{connected:boolean;buttonRef:Ref<HTMLButtonElement>;onOpen:()=>void}}){
+ return <footer className="customer-toolbar"><PoweredBy/><div className="workspace-controls">
+  {mcp&&<button type="button" className="glass-control workspace-mcp-control" ref={mcp.buttonRef} onClick={mcp.onOpen} data-tour="mcp" aria-haspopup="dialog">{mcp.connected?'Agent connected':'Connect agent'}</button>}
+  <ResetDemo onReset={onReset} disabled={!ready}/><ViewSwitch business={false} onChange={onPerspective}/>
+ </div></footer>;
 }

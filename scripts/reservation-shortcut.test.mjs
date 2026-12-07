@@ -15,10 +15,11 @@ const compiled=ts.transpileModule(readFileSync(new URL('../apps/frontend/compone
 const deps={react:{Fragment:Symbol.for('react.fragment'),useState:value=>[value,noop],useRef:value=>({current:value}),useLayoutEffect:noop},
  'react/jsx-runtime':jsx,'@/lib/api':{money:noop,duration:noop},'@/lib/chat-questions':questions,
  '@/lib/chat-messages':{acceptedMessage:noop,bookingMessageAnchors:()=>new Map(),conversationMessages:messages=>messages.map(message=>({key:message.id,message}))},
- './ui':{Button:noop,Badge:noop,Arrow:noop,Mark:noop,Spinner:noop},'./week-calendar':{WeekCalendar:noop},
+ './ui':{ActionArrow:noop,Button:noop,Badge:noop,Mark:noop,Spinner:noop},'./week-calendar':{WeekCalendar:noop},
  './booking-outcome':{BookingOutcome:noop},'./chat-sources':{ChatSources:noop},'@/lib/chat-sources':{reviewMessage:noop},
  './conversation-library':{ConversationLibrary:noop},'./use-chat-scroll':{useChatScroll:()=>({pane:{current:null},content:{current:null}})},
- './reply-text':{ReplyText:noop},'./chat-review':{ChatReview:noop},'./chat-booking-management':{ChatBookingManagement:noop}};
+ './reply-text':{ReplyText:noop},'./chat-review':{ChatReview:noop},'./chat-booking-management':{ChatBookingManagement:noop},
+ './mcp-customer-activity':{McpCustomerActivity:noop}};
 const ChatWorkspace=new Function('require','exports',compiled+'\nreturn ChatWorkspace;')(name=>{
  assert.ok(name in deps,'Unexpected component dependency');return deps[name];},{});
 function find(node,predicate){
@@ -95,12 +96,12 @@ test('incomplete rolling calendars fetch a seven-day preview without exposing ex
  assert.deepEqual(h.requests,['availability?start=2030-01-03']);
  const days=find(h.tree,node=>node.props?.['aria-label']==='Seven days of appointments');
  assert.equal(days.props.children.length,7);
- assert.equal(find(h.tree,node=>node.props?.className==='time-options'),undefined);
+ assert.equal(find(h.tree,node=>node.props?.className?.split(' ').includes('time-options')),undefined);
  assert.deepEqual(h.selected,[]);cleanup();
 });
 
 test('complete rolling calendars expose the returned time through the existing selection callback',()=>{
- const h=calendar(false);const times=find(h.tree,node=>node.props?.className==='time-options');
+ const h=calendar(false);const times=find(h.tree,node=>node.props?.className?.split(' ').includes('time-options'));
  assert.ok(times);times.props.children[0].props.onClick();
  assert.deepEqual(h.selected,['2030-01-03T09:00:00Z']);
 });

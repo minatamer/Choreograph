@@ -15,3 +15,24 @@ export function workspaceSearch(search:string,business:boolean,page:BusinessPage
  if(page==='overview')params.delete('section');else params.set('section',page);
  return '?'+params.toString();
 }
+
+const opaqueReference=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function referenceParam(params:URLSearchParams,name:string){
+ const value=params.get(name);
+ return params.getAll(name).length===1&&value&&opaqueReference.test(value)?value.toLowerCase():null;
+}
+export function workspaceCustomerBookingLink(search:string){
+ const params=new URLSearchParams(search);
+ return params.get('view')==='customer'?referenceParam(params,'booking'):null;
+}
+export function workspaceBusinessLink(search:string){
+ const params=new URLSearchParams(search);
+ const read=(name:string)=>params.getAll(name).length===1?params.get(name):null;
+ const date=read('week'),monday=date&&/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T00:00:00Z'):null;
+ return {
+  week:monday?.getUTCDay()===1&&monday.toISOString().slice(0,10)===date?date:null,
+  review:referenceParam(params,'mcp_business_review'),
+  request:referenceParam(params,'request'),
+  appointment:referenceParam(params,'appointment'),
+ };
+}
