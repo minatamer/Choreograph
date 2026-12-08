@@ -8,15 +8,18 @@ from threading import Barrier
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 from test_mcp_oauth import CALLBACK, LOCAL_CLIENT, RESOURCE, FixtureVerification, exchange, issue_code
 from test_requests import NOW
 
 from choreograph.api import create_app
+from choreograph.errors import DomainError
 from choreograph.mcp.admission import GrantAdmission
 from choreograph.mcp.configuration import McpConfiguration
 from choreograph.mcp.guides import GuideIndex
+from choreograph.mcp.mounted import MountedGateway
 from choreograph.mcp.oauth import OAuthClient
 from choreograph.models import Reservation
 from choreograph.persistence import Session
@@ -108,6 +111,36 @@ def test_private_mcp_caller_is_rejected_before_storage(guest, monkeypatch):
     monkeypatch.setattr(app.state, "unit_of_work", unopened_store)
     refused = internal(client, "fixture-bearer", "list_services", caller="different-service")
     assert refused.status_code == 403 and refused.json()["code"] == "MCP_SERVICE_REQUIRED"
+
+
+def test_mounted_handshake_does_not_take_the_workspace_write_lease(guest, guide_index, monkeypatch):
+    app, engine, client, bridge, _, _, _ = guest
+    bearer = linked_token(guest, allow_direct_booking=True)
+    slot = preferred_offer(client, bearer)
+    gateway = MountedGateway(app, RESOURCE, guide_index)
+    state = snapshot(client, bridge)
+    lease_attempts = []
+
+    def busy_workspace(name, **_options):
+        lease_attempts.append(name)
+        raise DomainError("WRITE_RETRY", "Another workspace command holds the lease.", 409)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(engine, "acquire", busy_workspace)
+        access = anyio.run(gateway.verify_token, bearer)
+        assert access is not None and str(access.resource) == RESOURCE
+        assert not lease_attempts
+
+        booking = internal(client, bearer, "book_appointment", {"offer_ref": slot["offer_ref"]})
+        assert booking.status_code == 409 and booking.json()["code"] == "WRITE_RETRY"
+        assert lease_attempts == [f"workspace-{state['workspace_id']}"]
+    assert snapshot(client, bridge)["requests"] == []
+    disconnected = client.post(
+        "/v1/mcp/disconnect", headers={**bridge, "x-csrf-token": state["csrf"]},
+        json={"generation": state["generation"], "grant_id": state["mcp"]["grants"][0]["id"]},
+    )
+    assert disconnected.status_code == 200
+    assert anyio.run(gateway.verify_token, bearer) is None
 
 
 def test_verified_grant_budget_bounds_activity_and_recovers_without_a_session_write(guest, monkeypatch):

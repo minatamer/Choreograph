@@ -1499,3 +1499,17 @@ Records the tested local behavior, per-ticket implementation notes and the exist
 - `docs/tickets/MCP-004-hosted-launch.md`
 
 The MCP acceptance run passed 149 backend checks, including the local website relay. Before staging, the full Node suite, frontend typecheck, MCP lint and generated contract comparison passed. The live booking and matching Customer and Business records were also verified using the owner's local connector.
+
+## MCP-005 production handshake checkpoint
+
+The 8 December 2026 commit `MCP-005: Restore the hosted MCP handshake` groups the production repair, its regression test, and the release evidence.
+
+| File | Change |
+| --- | --- |
+| `apps/backend/choreograph/mcp/authority.py` | Verify grants without acquiring a workspace write lease. Keep tool calls inside their existing authorization and write transaction. |
+| `apps/backend/tests/test_mcp_authority.py` | Cover the busy lease, the booking write fence, and grant revocation. |
+| `docs/tickets/MCP-005-hosted-handshake-recovery.md` | Record the diagnosis, test results, deployed revision, rollback digest, and confirmed production booking. |
+| `docs/tickets/README.md` | Add the MCP-005 entry to the ticket index. |
+| `docs/tickets/COMMIT_PLAN.md` | Record the file allocation for this commit. |
+
+The 61 focused checks, Ruff, the packaged Linux acceptance, and the single booking through the existing production Codex connection passed before staging. [MCP-005 receipt](MCP-005-hosted-handshake-recovery.md)

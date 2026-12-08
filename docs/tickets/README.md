@@ -33,6 +33,7 @@ Owner 7 December 2026 · Use the `MCP-` prefix for the Juniper connector. The Cu
 | [MCP-003D](MCP-003D-local-journey-completion.md) | Verify both MCP journeys, support exact times, link saved bookings and connect both roles through the website | MCP-003C hardened local connectors | Complete · Local |
 | [MCP-003E](MCP-003E-direct-customer-booking.md) | Enable direct Customer bookings with explicit consent and verify both demo views | MCP-003D local booking flow | Complete · Local |
 | [MCP-004](MCP-004-hosted-launch.md) | Release `/mcp` through the existing frontend and private API, verify both real clients and launch self-service access | [Local API transport follow-up](MCP-002-session-link-and-booking.md#existing-api-transport-follow-up) and release authorization | Planned · Final release |
+| [MCP-005](MCP-005-hosted-handshake-recovery.md) | Diagnose and repair the authenticated production handshake, then verify one Codex booking | MCP-004 hosted deployment | Complete · Production verified |
 
 ## SBS tickets
 

@@ -324,8 +324,11 @@ def _call_scoped_tool(app, db, call, header, now):
     if scope is None:
         raise DomainError("MCP_CONNECT_REQUIRED", "Connect this assistant to your Juniper demo first.", 401)
     bearer = header.removeprefix("Bearer ") if header.startswith("Bearer ") else ""
-    workspace, grant = resolve_grant(db, bearer, now, resource=resource, scope=scope)
-    if call.operation == "verify_grant" and not call.fields:
+    verification_only = call.operation == "verify_grant" and not call.fields
+    # Transport authentication only reads the grant. Every tool reauthorizes
+    # in its own transaction and keeps the existing workspace write fence.
+    workspace, grant = resolve_grant(db, bearer, now, resource=resource, scope=scope, lock=not verification_only)
+    if verification_only:
         return {"client_id": grant.client_id, "expires_at": int(grant.expires_at.timestamp()), "scope": scope}
     customer = scope == CUSTOMER_SCOPE and call.operation in CUSTOMER_TOOLS
     business = scope == BUSINESS_SCOPE and call.operation in BUSINESS_READ_OPERATIONS | ACTION_TOOLS
